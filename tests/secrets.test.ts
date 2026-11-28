@@ -44,6 +44,36 @@ describe("scanSecrets", () => {
 		expect(diagnostics[0].severity).toBe("error");
 	});
 
+	it("distinguishes Actions references from literal credentials in workflows", async () => {
+		const values = [
+			'"${{ secrets.GERRIT_HTTP_PASSWORD }}"',
+			"'${{ vars.CLIENT_SECRET }}'",
+			"\"${{ secrets['CLIENT_SECRET'] }}\"",
+			"${{ secrets.HTTP_PASSWORD }}",
+			'"${HTTP_PASSWORD}"',
+			'"s3cr3tValue99!"',
+			'"s3cr3tValue99!-${{ github.run_id }}"',
+			"\"${{ secrets.KEY || 's3cr3tValue99!' }}\"",
+		];
+		writeFile(
+			".github/workflows/ci.yml",
+			values.map((value, index) => "STEP_" + index + "_PASSWORD: " + value).join("\n"),
+		);
+		const diagnostics = await scanSecrets(buildContext());
+		expect(diagnostics.map(({ line, severity }) => [line, severity])).toEqual([
+			[6, "error"],
+			[7, "error"],
+			[8, "error"],
+		]);
+	});
+
+	it("flags an Actions-style reference in an ordinary YAML configuration", async () => {
+		writeFile("config/service.yaml", 'HTTP_PASSWORD: "${{ secrets.KEY }}"');
+		expect(await scanSecrets(buildContext())).toMatchObject([
+			{ rule: "security/hardcoded-secret" },
+		]);
+	});
+
 	it("does not flag public PostHog project tokens but still flags personal API keys", async () => {
 		writeFile(
 			"internal/telemetry/telemetry.go",
@@ -143,7 +173,10 @@ describe("scanSecrets", () => {
 	});
 
 	it("still flags production database URLs with credentials", async () => {
-		writeFile("src/config.ts", `export const dsn = "postgres://app:supersecret123@db.internal/app"\n`);
+		writeFile(
+			"src/config.ts",
+			`export const dsn = "postgres://app:supersecret123@db.internal/app"\n`,
+		);
 
 		const diagnostics = await scanSecrets(buildContext());
 
