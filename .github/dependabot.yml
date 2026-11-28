@@ -11,3 +11,7 @@ updates:
     target-branch: "develop"
     schedule:
       interval: weekly
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
