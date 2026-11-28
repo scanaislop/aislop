@@ -29,7 +29,7 @@ const SECRET_PATTERNS: SecretPattern[] = [
 	},
 	// Generic secrets/passwords
 	{
-		pattern: /(?:password|passwd|pwd|secret)\s*[:=]\s*["']([^"']{8,})["']/gi,
+		pattern: /(?:password|passwd|pwd|secret)\s*[:=]\s*(?:"([^"]{8,})"|'([^']{8,})')/gi,
 		name: "Hardcoded password/secret",
 		keywordPrefixed: true,
 	},
@@ -81,6 +81,9 @@ const isInsideStringLiteral = (content: string, matchIndex: number): boolean => 
 
 const PLACEHOLDER_EXACT = new Set(["changeme", "password", "secret", "xxx", "todo", "replace_me"]);
 const ENV_PLACEHOLDER_RE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
+const ACTIONS_REFERENCE_RE =
+	/^\$\{\{\s*[A-Za-z_][\w-]*(?:\.[\w-]+|\[(?:'[\w-]+'|"[\w-]+")\])+\s*\}\}$/;
+const ACTIONS_FILE_RE = /(?:^\.github\/workflows\/[^/]+|(?:^|\/)action)\.ya?ml$/i;
 const PLACEHOLDER_URL_PARTS = new Set([
 	"example",
 	"host",
@@ -287,6 +290,12 @@ const shouldSkipSecretFinding = (
 	lineText: string,
 	matchedText: string,
 ): boolean => {
+	if (
+		name === "Hardcoded password/secret" &&
+		ACTIONS_FILE_RE.test(relativePath) &&
+		ACTIONS_REFERENCE_RE.test(matchedText)
+	)
+		return true;
 	if (name === "API key" && PUBLIC_POSTHOG_PROJECT_TOKEN_RE.test(matchedText)) return true;
 	if (
 		name === "Database connection string with credentials" &&
@@ -329,7 +338,7 @@ export const scanSecrets = async (context: EngineContext): Promise<Diagnostic[]>
 			const lineAt = createLineCounter(content);
 
 			for (const match of content.matchAll(regex)) {
-				const matchedText = match[1] ?? match[0];
+				const matchedText = match[1] ?? match[2] ?? match[0];
 				const lineText = lineForMatch(content, match.index);
 				if (isPlaceholderValue(matchedText)) continue;
 				if (shouldSkipSecretFinding(relativePath, name, lineText, matchedText)) continue;
