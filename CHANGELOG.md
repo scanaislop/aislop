@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.23.1 (2026-11-29)
+
+- GitHub Actions workflow and action files can reference secrets and variables without triggering a hardcoded-password error. Literal credentials and literal fallbacks still produce findings.
+- Updates the bundled lint and dependency analysis tools and stabilizes the Windows subprocess regression test.
+
 ## 0.23.0 (2026-11-24)
 
 - Python scans and fixes use the packaged aislop Python engine on six platforms. Import sorting recognizes Python 3.15 standard-library modules such as `zoneinfo`. Unsupported project lint rules are reported.
