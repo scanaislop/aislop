@@ -17,7 +17,7 @@ export const JvmSecuritySchema = z.strictObject({
 
 export type JvmSecurityConfig = z.infer<typeof JvmSecuritySchema>;
 
-export class JvmConfigError extends Error {}
+export class InvalidConfigError extends Error {}
 
 const validateJvmConfig = (raw: Record<string, unknown>): void => {
 	const security = raw.security;
@@ -25,7 +25,7 @@ const validateJvmConfig = (raw: Record<string, unknown>): void => {
 	if (security.jvm === undefined) return;
 	const result = JvmSecuritySchema.safeParse(security.jvm);
 	if (!result.success)
-		throw new JvmConfigError(
+		throw new InvalidConfigError(
 			`Invalid security.jvm configuration: ${result.error.issues.map((issue) => issue.path.join(".") || "jvm").join(", ")}`,
 		);
 };
@@ -79,7 +79,11 @@ const CppLintSchema = z.object({
 	jbExcludeTypes: z.array(z.string()).default(() => []),
 });
 
+export const RUFF_MODES = ["packaged", "project"] as const;
+export type RuffMode = (typeof RUFF_MODES)[number];
+
 const LintConfigSchema = z.object({
+	ruff: z.enum(RUFF_MODES).optional(),
 	typecheck: z.boolean().default(false),
 	/**
 	 * Expo Doctor can evaluate Expo project configuration files. Keep it
@@ -280,7 +284,13 @@ export const parseConfig = (raw: unknown): AislopConfig => {
 		preMergeWeights(input);
 		preNormalizeFixChecks(input);
 		return AislopConfigSchema.parse(input);
-	} catch {
+	} catch (error) {
+		if (
+			error instanceof z.ZodError &&
+			error.issues.some((issue) => issue.path.join(".") === "lint.ruff")
+		) {
+			throw new InvalidConfigError("Invalid lint.ruff. Choose packaged or project.");
+		}
 		// If validation fails, return defaults rather than crashing
 		return defaults;
 	}

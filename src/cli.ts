@@ -4,7 +4,13 @@ import { registerAgentCommand } from "./cli/agent-command.js";
 import { registerHookAliases, registerHookCommand } from "./cli/hook-command.js";
 import { registerExtraCommands } from "./cli-extra-commands.js";
 import { FIX_AGENT_FLAGS, matchFixAgent } from "./cli-fix-agents.js";
-import { commaSeparatedParser, noFlagsPassed, runScan, type ScanFlags } from "./cli-scan.js";
+import {
+	commaSeparatedParser,
+	loadRunConfig,
+	noFlagsPassed,
+	runScan,
+	type ScanFlags,
+} from "./cli-scan.js";
 import { ciCommand } from "./commands/ci.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { fixCommand } from "./commands/fix.js";
@@ -12,6 +18,7 @@ import { collectCheckOption } from "./commands/fix-checks.js";
 import { initCommand } from "./commands/init.js";
 import { interactiveCommand } from "./commands/interactive.js";
 import { loadConfig } from "./config/index.js";
+import { RUFF_MODES, type RuffMode } from "./config/schema.js";
 import {
 	ensureInstallId,
 	type FailedStage,
@@ -78,11 +85,15 @@ const shouldRenderPlainVersion = (): boolean => {
 	return args.length === 1 && ["-V", "-v", "--version", "version"].includes(args[0] ?? "");
 };
 
+const ruffOption = () =>
+	new Option("--ruff <mode>", "Python lint and format engine").choices([...RUFF_MODES]);
+
 const program = new Command()
 	.name("aislop")
 	.description("The quality gate for agentic coding.")
 	.version(APP_VERSION, "-v, --version")
 	.argument("[directory]", "directory to scan when no command is passed", ".")
+	.addOption(ruffOption())
 	.option("--changes", "only scan changed files (git diff)")
 	.option("--staged", "only scan staged files")
 	.option("--base <ref>", "diff base for --changes, e.g. origin/main (default HEAD)")
@@ -132,6 +143,7 @@ const program = new Command()
 program
 	.command("scan [directory]")
 	.description("Score a project and print findings")
+	.addOption(ruffOption())
 	.option("--changes", "only scan changed files")
 	.option("--staged", "only scan staged files")
 	.option("--base <ref>", "diff base for --changes, e.g. origin/main (default HEAD)")
@@ -173,6 +185,7 @@ program
 const fixProgram = program
 	.command("fix [directory]")
 	.description("Auto-fix findings or hand off to a coding agent")
+	.addOption(ruffOption())
 	.option("-d, --verbose", "show detailed fix progress")
 	.option("-f, --force", "run aggressive fixes (audit and framework dependency alignment)")
 	.option(
@@ -202,10 +215,10 @@ fixProgram.action(async (directory = ".", _flags, command) => {
 	const flags = command.optsWithGlobals() as Record<
 		string,
 		boolean | string | string[] | undefined
-	>;
+	> & { ruff?: RuffMode };
 	const checkTimeoutRaw = flags.checkTimeout;
 	const checkList = flags.check;
-	const { exitCode } = await fixCommand(directory, loadConfig(directory), {
+	const { exitCode } = await fixCommand(directory, loadRunConfig(directory, flags.ruff), {
 		verbose: Boolean(flags.verbose),
 		force: Boolean(flags.force),
 		safe: Boolean(flags.safe),
@@ -258,7 +271,10 @@ program
 		);
 	});
 
-const ciProgram = program.command("ci [directory]").description("Run the quality gate for CI");
+const ciProgram = program
+	.command("ci [directory]")
+	.description("Run the quality gate for CI")
+	.addOption(ruffOption());
 
 const CI_OPTIONS: [flag: string, description: string][] = [
 	["--jvm-security", "explicitly run configured JVM security tools on trusted compiled artifacts"],
@@ -277,13 +293,14 @@ ciProgram.action(async (directory = ".", _flags, command) => {
 		staged?: boolean;
 		base?: string;
 		human?: boolean;
+		ruff?: RuffMode;
 		jvmSecurity?: boolean;
 		include?: string[];
 		exclude?: string[];
 		sarif?: boolean;
 		format?: string;
 	};
-	const config = loadConfig(directory);
+	const config = loadRunConfig(directory, flags.ruff);
 	const scopedConfig = {
 		...config,
 		include: [...config.include, ...(flags.include ?? [])],

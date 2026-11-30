@@ -45,6 +45,11 @@ export const CORE_RULE_SCORE_IMPACTS: Record<string, RuleScoreImpact> = {
 	),
 	"knip/types": mechanical("Unused exported types are low-risk cleanup."),
 	"knip/duplicates": maintainability("Duplicate exports are real API hygiene issues."),
+	"ruff/unsupported-rules": {
+		tier: "advisory",
+		multiplier: 0,
+		rationale: "This notice describes the packaged Python engine rule coverage.",
+	},
 	"knip/skipped": advisory(
 		"A skipped unused code check is visibility loss, not evidence of dead code.",
 	),

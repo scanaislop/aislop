@@ -2,14 +2,19 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { fixRuffFormat, runRuffFormat } from "../../src/engines/format/ruff-format.js";
 import { fixRuffLint, fixRuffLintForce, runRuffLint } from "../../src/engines/lint/ruff.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import { isToolAvailable, resolveToolBinary } from "../../src/utils/tooling.js";
 
+afterEach(() => vi.unstubAllEnvs());
+
 const isWindows = process.platform === "win32";
+
+const resolveProjectRuff = (projectRoot?: string): string =>
+	resolveToolBinary("ruff", { projectRoot, ruff: "project" });
 
 const initGitRepo = (directory: string): void => {
 	spawnSync("git", ["init", "-q"], { cwd: directory, stdio: "ignore" });
@@ -42,6 +47,9 @@ describe("resolveToolBinary with a project root", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-venv-resolve-"));
 		initGitRepo(tmpDir);
 		originalPath = process.env.PATH;
+		const directory = path.join(tmpDir, "fallback");
+		writeExecutable(path.join(directory, isWindows ? "ruff.exe" : "ruff"), "");
+		process.env.PATH = [directory, originalPath].join(path.delimiter);
 	});
 
 	afterEach(() => {
@@ -51,24 +59,27 @@ describe("resolveToolBinary with a project root", () => {
 
 	it("prefers the project's .venv ruff over one on PATH", () => {
 		const projectRuff = writeExecutable(venvRuffPath(tmpDir, ".venv"), "");
-		const pathDir = path.join(tmpDir, "path-bin");
-		writeExecutable(path.join(pathDir, isWindows ? "ruff.exe" : "ruff"), "");
-		process.env.PATH = [pathDir, originalPath ?? ""].join(path.delimiter);
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).toBe(projectRuff);
 	});
 
 	it("finds ruff in a venv directory and prefers .venv when both exist", () => {
 		const venvRuff = writeExecutable(venvRuffPath(tmpDir, "venv"), "");
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).toBe(venvRuff);
+		expect(resolveProjectRuff(tmpDir)).toBe(venvRuff);
 
 		const dotVenvRuff = writeExecutable(venvRuffPath(tmpDir, ".venv"), "");
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).toBe(dotVenvRuff);
+		expect(resolveProjectRuff(tmpDir)).toBe(dotVenvRuff);
+	});
+
+	it("reports missing external Ruff even when a packaged engine is available", async () => {
+		process.env.PATH = tmpDir;
+		expect(await isToolAvailable("ruff", tmpDir, "project")).toBe(false);
+		expect(() => resolveProjectRuff(tmpDir)).toThrow("requires Ruff");
 	});
 
 	it("ignores the project venv when no project root is given", () => {
 		const projectRuff = writeExecutable(venvRuffPath(tmpDir, ".venv"), "");
-		expect(resolveToolBinary("ruff")).not.toBe(projectRuff);
+		expect(resolveProjectRuff()).not.toBe(projectRuff);
 	});
 
 	it.skipIf(isWindows)("ignores a non-executable venv entry", () => {
@@ -76,7 +87,7 @@ describe("resolveToolBinary with a project root", () => {
 		fs.mkdirSync(path.dirname(projectRuff), { recursive: true });
 		fs.writeFileSync(projectRuff, "", { mode: 0o644 });
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(projectRuff);
 	});
 });
 
@@ -94,13 +105,12 @@ describe.skipIf(isWindows)("ruff engines use the project's venv ruff", () => {
 		config: {
 			quality: DEFAULT_CONFIG.quality,
 			security: DEFAULT_CONFIG.security,
-			lint: DEFAULT_CONFIG.lint,
+			lint: { ...DEFAULT_CONFIG.lint, ruff: "project" },
 			...(allowProjectLocalTools === undefined ? {} : { allowProjectLocalTools }),
 		},
 	});
 
-	const invokedBinaries = (): string[] =>
-		fs.readFileSync(logFile, "utf-8").trim().split("\n");
+	const invokedBinaries = (): string[] => fs.readFileSync(logFile, "utf-8").trim().split("\n");
 
 	beforeEach(() => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-venv-engine-"));
@@ -178,6 +188,9 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 
 	beforeEach(() => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-venv-untrusted-"));
+		const directory = path.join(tmpDir, "fallback");
+		writeExecutable(path.join(directory, "ruff"), "");
+		vi.stubEnv("PATH", [directory, process.env.PATH].join(path.delimiter));
 	});
 
 	afterEach(() => {
@@ -187,7 +200,7 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 	it("does not run a venv ruff outside a git work tree", () => {
 		const projectRuff = writeExecutable(venvRuffPath(tmpDir, ".venv"), "");
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(projectRuff);
 	});
 
 	it("does not run a venv ruff that is committed to the repository", () => {
@@ -195,7 +208,7 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 		runGit("init", "-q");
 		runGit("add", "-f", ".venv/bin/ruff");
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(projectRuff);
 	});
 
 	it("does not run a venv ruff when .venv is recorded as a submodule", () => {
@@ -208,7 +221,7 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 			"160000,1111111111111111111111111111111111111111,.venv",
 		);
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(projectRuff);
 	});
 
 	it("does not run a venv ruff from a nested repository", () => {
@@ -216,14 +229,14 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 		runGit("init", "-q");
 		fs.writeFileSync(path.join(tmpDir, ".venv", ".git"), "gitdir: ../.git/modules/venv\n");
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(projectRuff);
 	});
 
 	it("runs an untracked venv ruff inside a repository", () => {
 		const projectRuff = writeExecutable(venvRuffPath(tmpDir, ".venv"), "");
 		runGit("init", "-q");
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).toBe(projectRuff);
+		expect(resolveProjectRuff(tmpDir)).toBe(projectRuff);
 	});
 
 	it("does not follow a symlinked venv directory", () => {
@@ -231,8 +244,6 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 		writeExecutable(path.join(elsewhere, "bin", "ruff"), "");
 		fs.symlinkSync(elsewhere, path.join(tmpDir, ".venv"));
 
-		expect(resolveToolBinary("ruff", { projectRoot: tmpDir })).not.toBe(
-			venvRuffPath(tmpDir, ".venv"),
-		);
+		expect(resolveProjectRuff(tmpDir)).not.toBe(venvRuffPath(tmpDir, ".venv"));
 	});
 });

@@ -1,13 +1,12 @@
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import type { AislopConfig } from "../config/index.js";
+import type { ProjectInfo } from "../utils/discover.js";
 import { getSourceFiles } from "../utils/source-files.js";
-import { resolveToolBinary } from "../utils/tooling.js";
+import { missingRuffMessage, resolveToolBinary } from "../utils/tooling.js";
 import type { EngineContext } from "./types.js";
 
 const PYTHON_EXTENSIONS = new Set([".py", ".pyi"]);
-const ANSI_RE = /\u001B\[[0-9;]*m/g;
-
-const stripAnsi = (value: string): string => value.replace(ANSI_RE, "");
-
 const normalizeProjectPath = (filePath: string): string => filePath.split(path.sep).join("/");
 
 export const getPythonTargets = (context: EngineContext): string[] => {
@@ -26,7 +25,7 @@ export const getPythonTargets = (context: EngineContext): string[] => {
 };
 
 export const getRuffDiagnosticPath = (rootDirectory: string, filePath: string): string => {
-	const normalizedPath = stripAnsi(filePath).replace(/^a\//, "");
+	const normalizedPath = stripVTControlCharacters(filePath).replace(/^a\//, "");
 	const relativePath = path.isAbsolute(normalizedPath)
 		? path.relative(rootDirectory, normalizedPath)
 		: normalizedPath;
@@ -34,8 +33,23 @@ export const getRuffDiagnosticPath = (rootDirectory: string, filePath: string): 
 	return normalizeProjectPath(relativePath);
 };
 
+export const requireConfiguredRuff = (
+	config: AislopConfig,
+	project: Pick<ProjectInfo, "languages" | "installedTools">,
+): void => {
+	if (
+		config.lint.ruff &&
+		(config.engines.format || config.engines.lint) &&
+		project.languages.includes("python") &&
+		!project.installedTools.ruff
+	) {
+		throw new Error(missingRuffMessage(config.lint.ruff));
+	}
+};
+
 export const resolveRuffBinary = (context: EngineContext): string =>
 	resolveToolBinary("ruff", {
+		ruff: context.config.lint.ruff,
 		projectRoot:
 			context.config.allowProjectLocalTools === false ? undefined : context.rootDirectory,
 	});
