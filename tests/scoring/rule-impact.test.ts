@@ -31,7 +31,11 @@ describe("rule score impacts", () => {
 		for (const [ruleId, impact] of Object.entries(RULE_SCORE_IMPACTS)) {
 			expect(VALID_TIERS.has(impact.tier), `${ruleId} has invalid tier`).toBe(true);
 			expect(Number.isFinite(impact.multiplier), `${ruleId} has invalid multiplier`).toBe(true);
-			expect(impact.multiplier, `${ruleId} multiplier must be positive`).toBeGreaterThan(0);
+			if (ruleId === "ruff/unsupported-rules") {
+				expect(impact.multiplier).toBe(0);
+			} else {
+				expect(impact.multiplier, `${ruleId} multiplier must be positive`).toBeGreaterThan(0);
+			}
 			expect(
 				impact.multiplier,
 				`${ruleId} multiplier should not exceed strict impact`,

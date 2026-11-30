@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { RuffMode } from "../config/schema.js";
 import {
 	detectFrameworks,
 	detectLanguages,
@@ -27,6 +28,7 @@ export interface ProjectInfo {
 }
 
 interface DiscoveryInputs {
+	readonly ruff?: RuffMode;
 	readonly includePatterns?: string[];
 	readonly installedTools?: Record<string, boolean>;
 	readonly projectFiles?: string[];
@@ -49,7 +51,8 @@ export const discoverProject = async (
 		includePatterns: inputs.includePatterns ?? [],
 		...(inputs.projectFiles ? { projectFiles: inputs.projectFiles } : {}),
 	});
-	const installedTools = inputs.installedTools ?? (await checkInstalledTools(resolvedDir));
+	const installedTools =
+		inputs.installedTools ?? (await checkInstalledTools(resolvedDir, inputs.ruff));
 	const packageJson = readPackageJson(path.join(resolvedDir, "package.json"));
 	return {
 		rootDirectory: resolvedDir,

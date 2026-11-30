@@ -81,6 +81,7 @@ export interface EngineConfig {
 		jvm?: AislopConfig["security"]["jvm"];
 	};
 	lint: {
+		ruff?: AislopConfig["lint"]["ruff"];
 		typecheck: boolean;
 		expoDoctor: boolean;
 		csharp?: {

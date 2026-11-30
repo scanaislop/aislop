@@ -77,17 +77,44 @@ def verify(cli, project):
     source.write_text("def answer():\n    return( missing_name )\n")
     rules = scan()
     assert "E501" in rules["ruff/unsupported-rules"]["message"]
+    assert rules["ruff/unsupported-rules"]["severity"] == "info"
     assert {"python-formatting", "ruff/F821"} <= rules.keys()
     run("fix", ".")
     assert source.read_text() == "def answer():\n    return missing_name\n"
     config.write_text('[lint]\nselect = ["F821", "E501"]\nignore = ["E501"]\n')
     assert "ruff/unsupported-rules" not in scan()
 
+    source.write_text("def answer():\n    return 42\n")
+    config.write_text('[lint]\nselect = ["E501"]\n')
+    report = json.loads(run("ci", "--json"))
+    assert report["score"] == 100, report["diagnostics"]
+    assert "ruff/unsupported-rules" in {item["rule"] for item in report["diagnostics"]}
+
     config.write_text('[lint]\nextend-select = ["NOT_A_RULE"]\n')
     assert "ruff/engine-error" in scan()
+    verify_engine_selection(project, node, cli, env, run)
     print(
         f"Passed scan, fix, rescan, six lint rules, native checks, and config diagnostics on {sys.platform}."
     )
+
+
+def verify_engine_selection(project, node, cli, env, run):
+    settings = project / ".aislop" / "config.yml"
+    settings.parent.mkdir(exist_ok=True)
+    settings.write_text("lint:\n  ruff: project\n")
+    (project / "ruff.toml").write_text('[lint]\nselect = ["E501"]\n')
+    override = json.loads(run("ci", "--ruff", "packaged"))
+    assert override["score"] == 100
+    assert any(d["rule"] == "ruff/unsupported-rules" for d in override["diagnostics"])
+    missing = subprocess.run(
+        [node, cli, "ci", "--json"],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert missing.returncode != 0
+    assert "requires Ruff" in missing.stdout + missing.stderr
 
 
 if __name__ == "__main__":

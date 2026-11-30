@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import javaSecurityTools from "../../scripts/java-security-tools.json";
 import coreJavaTools from "../../scripts/java-tools.json";
+import type { RuffMode } from "../config/schema.js";
 import { isToolInstalled } from "./subprocess.js";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
@@ -136,7 +137,21 @@ const findProjectVenvTool = (toolName: string, projectRoot: string): string | nu
 	return null;
 };
 
+const findExternalTool = (toolName: string, projectRoot?: string): string | null =>
+	(projectRoot ? findProjectVenvTool(toolName, projectRoot) : null) ?? findToolOnPath(toolName);
+
+export const missingRuffMessage = (mode: RuffMode): string =>
+	mode === "project"
+		? "Project mode requires Ruff in a trusted project virtual environment or on PATH."
+		: "Packaged mode requires the Python engine shipped with the aislop release for your platform.";
+
+const findSelectedRuff = (mode: RuffMode, projectRoot?: string): string | null => {
+	if (mode === "project") return findExternalTool("ruff", projectRoot);
+	return isExecutableFile(pythonEnginePath) ? pythonEnginePath : null;
+};
+
 interface ResolveToolOptions {
+	ruff?: RuffMode;
 	projectRoot?: string;
 }
 
@@ -144,21 +159,26 @@ export const resolveToolBinary = (toolName: string, options: ResolveToolOptions 
 	// Non-bundled tools (roslynator, jb) have no vendored-vs-system conflict:
 	// return the bare name so the OS PATH+PATHEXT lookup resolves them at spawn.
 	if (!BUNDLED_TOOL_NAMES.has(toolName)) return toolName;
-	// Bundled tools (ruff, golangci-lint): prefer a system install so aislop runs
-	// the SAME version the project pins and CI gates on, instead of our vendored
-	// copy that drifts across the tool's style/release editions. Fall back to the
-	// bundled binary (then bare name) when the tool is not on PATH, preserving the
-	// zero-dependency guarantee for users who never installed it.
-	if (toolName === "ruff" && isExecutableFile(pythonEnginePath)) return pythonEnginePath;
-	const projectTool = options.projectRoot
-		? findProjectVenvTool(toolName, options.projectRoot)
-		: null;
-	return projectTool ?? findToolOnPath(toolName) ?? getBundledToolPath(toolName) ?? toolName;
+	if (toolName === "ruff") {
+		if (options.ruff) {
+			const selected = findSelectedRuff(options.ruff, options.projectRoot);
+			if (!selected) throw new Error(missingRuffMessage(options.ruff));
+			return selected;
+		}
+		if (isExecutableFile(pythonEnginePath)) return pythonEnginePath;
+	}
+	return (
+		findExternalTool(toolName, options.projectRoot) ?? getBundledToolPath(toolName) ?? toolName
+	);
 };
 
 const isBundledTool = (toolName: string): boolean => getBundledToolPath(toolName) !== null;
 
-export const isToolAvailable = async (toolName: string, projectRoot?: string): Promise<boolean> => {
+export const isToolAvailable = async (
+	toolName: string,
+	projectRoot?: string,
+	ruff?: RuffMode,
+): Promise<boolean> => {
 	if (toolName === "scalafmt" && resolveScalafmtInvocation().command === "java")
 		return isToolInstalled("java");
 	if (
@@ -166,6 +186,9 @@ export const isToolAvailable = async (toolName: string, projectRoot?: string): P
 		resolveJavaToolInvocation(toolName as JavaToolName).command === "java"
 	) {
 		return isToolInstalled("java");
+	}
+	if (toolName === "ruff" && ruff) {
+		return findSelectedRuff(ruff, projectRoot) !== null;
 	}
 	if (isBundledTool(toolName)) return true;
 	if (projectRoot && findProjectVenvTool(toolName, projectRoot)) return true;

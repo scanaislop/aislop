@@ -5,6 +5,7 @@ import { z } from "zod";
 import { findConfigDir, loadConfig, RULES_FILE, resolveConfigFile } from "../config/index.js";
 import { dedupeUnusedImports } from "../engines/import-dedupe.js";
 import { runEngines } from "../engines/orchestrator.js";
+import { requireConfiguredRuff } from "../engines/python-targets.js";
 import type { Diagnostic, EngineContext, EngineName } from "../engines/types.js";
 import { readBaseline } from "../hooks/quality-gate/baseline.js";
 import { assessDiagnostic, summarizeFindingAssessments } from "../output/finding-assessment.js";
@@ -94,8 +95,9 @@ const summariseDiagnostics = (diagnostics: Diagnostic[], rootDirectory: string) 
 };
 
 const runScan = async (cwd: string) => {
-	const project = await discoverProject(cwd);
 	const config = loadConfig(cwd);
+	const project = await discoverProject(cwd, [], { ruff: config.lint.ruff });
+	requireConfiguredRuff(config, project);
 	const context = buildEngineContext(project.rootDirectory, project, config);
 	const enabled = enabledEnginesFromConfig(config);
 	const results = dedupeUnusedImports(await runEngines(context, enabled));

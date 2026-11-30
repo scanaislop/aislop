@@ -1,3 +1,4 @@
+import type { RuffMode } from "../config/schema.js";
 import { isToolAvailable } from "./tooling.js";
 
 export const TOOLS_TO_CHECK = [
@@ -33,11 +34,12 @@ export const TOOLS_TO_CHECK = [
 
 export const checkInstalledTools = async (
 	projectRoot?: string,
+	ruff?: RuffMode,
 ): Promise<Record<string, boolean>> => {
 	const results: Record<string, boolean> = {};
 	await Promise.all(
 		TOOLS_TO_CHECK.map(async (tool) => {
-			results[tool] = await isToolAvailable(tool, projectRoot);
+			results[tool] = await isToolAvailable(tool, projectRoot, ruff);
 		}),
 	);
 	return results;
