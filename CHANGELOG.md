@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.23.2 (2026-11-30)
+## 0.24.0 (2026-11-30)
 
 - Set `lint.ruff: project` in the aislop configuration to use your installed Ruff for Python linting and formatting. Use `--ruff project` or `--ruff packaged` for a single scan, CI run, or fix.
 - Unsupported rules in the packaged Python engine remain visible as informational notices with zero score impact. Findings from supported rules continue to affect the CI gate.
