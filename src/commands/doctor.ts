@@ -120,6 +120,7 @@ export const doctorCommand = async (
 	const discoveredProject = await discoverProject(resolvedDir, excludePatterns, {
 		includePatterns: config.include,
 		sourceFiles: scanScope.files,
+		ruff: config.lint.ruff,
 	});
 	// scan plans its engines from the languages of the files it will actually read,
 	// so doctor has to as well or it promises tooling scan never runs. A manifest can

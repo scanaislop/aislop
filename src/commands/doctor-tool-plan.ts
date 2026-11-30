@@ -51,17 +51,24 @@ const firstMatching = (
 		: null;
 };
 
-const applyProjectEvaluationGate = (
-	ctx: PlanContext,
-	matched: MatchedToolDecision | null,
-	specs: LangToolSpec[],
-): ToolDecision | null => {
+const planLanguageTool = (ctx: PlanContext, specs: LangToolSpec[]): ToolDecision | null => {
+	const { languages, installedTools } = ctx.projectInfo;
+	const matched = firstMatching(languages, installedTools, specs);
+	if (matched?.language === "python" && ctx.config.lint.ruff === "project") {
+		return installedTools.ruff
+			? { tool: "Project Ruff", status: "ok" }
+			: {
+					tool: "Project Ruff not found",
+					status: "missing",
+					remediation: "Install your pinned Ruff in the project virtual environment or on PATH.",
+				};
+	}
 	if (matched?.language !== "csharp" || ctx.config.lint.csharp?.projectEvaluation === true) {
 		return matched?.decision ?? null;
 	}
 	const fallback = firstMatching(
-		ctx.projectInfo.languages,
-		ctx.projectInfo.installedTools,
+		languages,
+		installedTools,
 		specs.filter((candidate) => candidate.language !== "csharp"),
 	);
 	return fallback?.decision.status === "ok" ? fallback.decision : projectEvaluationGate();
@@ -157,14 +164,14 @@ const hasJsLike = (languages: Language[]): boolean =>
 	languages.includes("typescript") || languages.includes("javascript");
 
 export const planFormat = (ctx: PlanContext): ToolDecision => {
-	const { languages, installedTools } = ctx.projectInfo;
+	const { languages } = ctx.projectInfo;
 	if (hasJsLike(languages)) return { tool: "biome (bundled)", status: "ok" };
 	return (
-		applyProjectEvaluationGate(
-			ctx,
-			firstMatching(languages, installedTools, FORMAT_SPECS),
-			FORMAT_SPECS,
-		) ?? { tool: "no formatter", status: "skipped", skipReason: "no supported language" }
+		planLanguageTool(ctx, FORMAT_SPECS) ?? {
+			tool: "no formatter",
+			status: "skipped",
+			skipReason: "no supported language",
+		}
 	);
 };
 
@@ -180,16 +187,16 @@ const withTypecheckSuffix = (baseTool: string, ctx: PlanContext): ToolDecision =
 };
 
 export const planLint = (ctx: PlanContext): ToolDecision => {
-	const { languages, frameworks, installedTools } = ctx.projectInfo;
+	const { languages, frameworks } = ctx.projectInfo;
 	if (frameworks.includes("expo") && ctx.config.lint?.expoDoctor) {
 		return withTypecheckSuffix("expo-doctor + oxlint (bundled)", ctx);
 	}
 	if (hasJsLike(languages)) return withTypecheckSuffix("oxlint (bundled)", ctx);
 	return (
-		applyProjectEvaluationGate(
-			ctx,
-			firstMatching(languages, installedTools, LINT_SPECS),
-			LINT_SPECS,
-		) ?? { tool: "no linter", status: "skipped", skipReason: "no supported language" }
+		planLanguageTool(ctx, LINT_SPECS) ?? {
+			tool: "no linter",
+			status: "skipped",
+			skipReason: "no supported language",
+		}
 	);
 };

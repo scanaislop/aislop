@@ -253,3 +253,24 @@ See the [examples/](../examples/) directory for pre-built configs:
 ## Optional JVM security
 
 `security.jvm` configures SpotBugs/find-sec-bugs and OWASP Dependency-Check for Java and Scala. Tools are disabled by default. Live execution additionally requires `aislop scan --jvm-security` or `aislop ci --jvm-security`; existing SARIF/JSON reports can be imported read-only. See [JVM analysis](jvm-analysis.md) for artifact paths, advisory cache setup, timeouts, and incremental-scan behavior.
+
+## Use a project installation of Ruff
+
+aislop uses its packaged Python engine by default. If your project already pins
+Ruff, install that version in CI and add this to `.aislop/config.yml`:
+
+```yaml
+lint:
+  ruff: project
+```
+
+Run `aislop ci` as usual. The GitHub Action reads the same file. Local
+`aislop scan` and `aislop fix` also use that Ruff for linting and formatting.
+
+For a single run, use `aislop ci --ruff project` or `aislop fix --ruff project`.
+Pass `--ruff packaged` to override the project setting for one run.
+
+Project mode looks in a trusted, untracked `.venv` or `venv` in the Git
+project, then on `PATH`. A Python scan that requires project Ruff fails if
+it is missing. The packaged engine lists unsupported rules under
+`ruff/unsupported-rules` with zero score impact.

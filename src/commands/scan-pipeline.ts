@@ -5,6 +5,7 @@ import {
 	resolveConfigFile,
 } from "../config/index.js";
 import { dedupeUnusedImports } from "../engines/import-dedupe.js";
+import { requireConfiguredRuff } from "../engines/python-targets.js";
 import type { EngineConfig, EngineResult } from "../engines/types.js";
 import { applyRuleSeverities } from "../scoring/rule-severity.js";
 import { detectSourceLanguages, discoverProject, type Language } from "../utils/discover.js";
@@ -35,15 +36,18 @@ export const prepareScan = async (
 	});
 	const discoveredProject = await discoverProject(resolvedDir, excludePatterns, {
 		includePatterns: config.include,
+		ruff: config.lint.ruff,
 	});
+	const projectInfo = {
+		...discoveredProject,
+		languages: detectSourceLanguages([...scanScope.files, ...scanScope.testFiles]),
+	};
+	requireConfiguredRuff(config, projectInfo);
 	return {
 		resolvedDir,
 		excludePatterns,
 		scanScope,
-		projectInfo: {
-			...discoveredProject,
-			languages: detectSourceLanguages([...scanScope.files, ...scanScope.testFiles]),
-		},
+		projectInfo,
 		dependencyAuditLanguages: discoveredProject.languages,
 	};
 };

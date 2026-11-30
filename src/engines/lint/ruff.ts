@@ -15,7 +15,7 @@ const engineNotice = (rule: string, message: string): Diagnostic => ({
 	filePath: ".",
 	engine: "lint",
 	rule,
-	severity: rule === "ruff/engine-error" ? "error" : "warning",
+	severity: rule === "ruff/engine-error" ? "error" : "info",
 	message,
 	help: "",
 	line: 0,
@@ -26,14 +26,14 @@ const engineNotice = (rule: string, message: string): Diagnostic => ({
 
 export const runRuffLint = async (
 	context: EngineContext,
-	ruffBinary = resolveRuffBinary(context),
+	ruffBinary?: string,
 ): Promise<Diagnostic[]> => {
 	const targets = getPythonTargets(context);
 	if (targets.length === 0) return [];
 
 	try {
 		const result = await runSubprocess(
-			ruffBinary,
+			ruffBinary ?? resolveRuffBinary(context),
 			["check", "--output-format=json", "--force-exclude", ...targets],
 			{
 				cwd: context.rootDirectory,

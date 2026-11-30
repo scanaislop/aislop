@@ -1,9 +1,11 @@
 import { explainScopeCommand } from "./commands/explain-scope.js";
 import { scanCommand } from "./commands/scan.js";
 import { loadConfig } from "./config/index.js";
+import type { RuffMode } from "./config/schema.js";
 import { flushTelemetry } from "./telemetry/index.js";
 
 export interface ScanFlags {
+	ruff?: RuffMode;
 	changes?: boolean;
 	staged?: boolean;
 	base?: string;
@@ -31,8 +33,13 @@ const wantsSarif = (flags: ScanFlags): boolean => Boolean(flags.sarif) || flags.
 
 const wantsJson = (flags: ScanFlags): boolean => Boolean(flags.json) || flags.format === "json";
 
-export const runScan = async (directory: string, flags: ScanFlags): Promise<void> => {
+export const loadRunConfig = (directory: string, ruff?: RuffMode) => {
 	const config = loadConfig(directory);
+	return ruff ? { ...config, lint: { ...config.lint, ruff } } : config;
+};
+
+export const runScan = async (directory: string, flags: ScanFlags): Promise<void> => {
+	const config = loadRunConfig(directory, flags.ruff);
 	const ignoredRules: Record<string, "off"> = {};
 	for (const rule of flags.ignore ?? []) ignoredRules[rule] = "off";
 	const finalConfig = {
@@ -79,6 +86,7 @@ export const runScan = async (directory: string, flags: ScanFlags): Promise<void
 };
 
 export const noFlagsPassed = (flags: ScanFlags): boolean =>
+	!flags.ruff &&
 	!flags.changes &&
 	!flags.staged &&
 	!flags.verbose &&

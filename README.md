@@ -94,7 +94,7 @@ npm install -g aislop
 
 Also available as [`@scanaislop/aislop`](docs/installation.md) on GitHub Packages.
 
-Package installation does not run dependency lifecycle scripts. The package includes the aislop Python engine for macOS, Windows, and glibc Linux on x64 and ARM64. It formats Python and checks unused or unsorted imports, undefined names, unused variables, redefinitions, and repeated dictionary keys. Run `aislop-tools` if you also want golangci-lint and the C# analyzers.
+Package installation does not run dependency lifecycle scripts. The package includes the aislop Python engine for macOS, Windows, and glibc Linux on x64 and ARM64. It formats Python and checks unused or unsorted imports, undefined names, unused variables, redefinitions, and repeated dictionary keys. To use your project's pinned Ruff for linting and formatting, set [`lint.ruff: project`](docs/configuration.md#use-a-project-installation-of-ruff). Run `aislop-tools` if you also want golangci-lint and the C# analyzers.
 
 For Java, run `aislop-tools --java` to download pinned, checksum-verified google-java-format, PMD, and Checkstyle distributions. Keep JDK 21 or newer on PATH. Existing executable system installations take precedence; the bundled tools run directly through Java without shell wrappers. Java formatting still requires a build-file opt-in, and Checkstyle uses your project's configuration.
 

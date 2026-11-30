@@ -108,6 +108,13 @@
 			},
 			"type": "object",
 			"properties": {
+				"ruff": {
+					"type": "string",
+					"enum": [
+						"packaged",
+						"project"
+					]
+				},
 				"typecheck": {
 					"default": false,
 					"type": "boolean"

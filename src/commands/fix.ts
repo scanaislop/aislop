@@ -9,6 +9,7 @@ import {
 } from "../config/index.js";
 import { applyFileOverrides } from "../config/overrides.js";
 import { runEngines } from "../engines/orchestrator.js";
+import { requireConfiguredRuff } from "../engines/python-targets.js";
 import type { Diagnostic, EngineConfig, EngineResult } from "../engines/types.js";
 import { calculateScore } from "../scoring/index.js";
 import { withCommandLifecycle } from "../telemetry/index.js";
@@ -23,6 +24,7 @@ import { APP_VERSION } from "../version.js";
 import { enforceProjectChecks, isProjectCheckError, resolveProjectChecks } from "./fix-checks.js";
 import { launchAgent, printPrompt } from "./fix-code.js";
 import { createEngineContext } from "./fix-context.js";
+import type { FixOptions } from "./fix-options.js";
 import {
 	type PipelineDeps,
 	runAiSlopSteps,
@@ -32,7 +34,6 @@ import {
 	runFormattingStep,
 	runLintSteps,
 } from "./fix-pipeline.js";
-import type { FixOptions } from "./fix-options.js";
 import { finishDryRun } from "./fix-preview.js";
 import { captureWorktree } from "./fix-rollback.js";
 import { collectFixFileScope, fixScopeError, rollbackFiles } from "./fix-scope.js";
@@ -112,7 +113,7 @@ export const fixCommand = async (
 		});
 	}
 
-	const projectInfo = await discoverProject(resolvedDir);
+	const projectInfo = await discoverProject(resolvedDir, [], { ruff: config.lint.ruff });
 
 	return withCommandLifecycle(
 		{
@@ -174,6 +175,7 @@ const runFixBody = async (
 				languages: detectSourceLanguages([...scope.files, ...scope.testFiles]),
 			}
 		: projectInfo;
+	requireConfiguredRuff(config, scopedProjectInfo);
 	const context = createEngineContext(resolvedDir, scopedProjectInfo, config, {
 		safe,
 		scope: scope ?? undefined,
