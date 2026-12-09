@@ -75,6 +75,25 @@ describe("resolveHookRoot", () => {
 		const dir = mkdir("loose");
 		expect(resolveHookRoot(dir)).toBe(dir);
 	});
+
+	it("finds no project outside a repository when cwd is the home directory", () => {
+		const home = mkdir("users", "me");
+		vi.spyOn(os, "homedir").mockReturnValue(home);
+		expect(resolveHookRoot(home)).toBeNull();
+	});
+
+	it("finds no project outside a repository above the home directory", () => {
+		vi.spyOn(os, "homedir").mockReturnValue(mkdir("users", "me"));
+		expect(resolveHookRoot(path.join(tmp, "users"))).toBeNull();
+		expect(resolveHookRoot(path.parse(tmp).root)).toBeNull();
+	});
+
+	it("finds no project when the home directory itself is a repository", () => {
+		const home = mkdir("users", "me");
+		vi.spyOn(os, "homedir").mockReturnValue(home);
+		mkdir("users", "me", ".git");
+		expect(resolveHookRoot(mkdir("users", "me", "Documents"))).toBeNull();
+	});
 });
 
 describe("hooks run from a nested cwd", () => {
@@ -104,5 +123,20 @@ describe("hooks run from a nested cwd", () => {
 		const session = fs.readFileSync(path.join(tmp, ".aislop", "session.jsonl"), "utf-8");
 		expect(session).toContain("x.ts");
 		expect(fs.existsSync(path.join(tmp, "docs", ".aislop"))).toBe(false);
+	});
+});
+
+describe("hooks run from the home directory outside a repository", () => {
+	it("skip the scan instead of enumerating the home directory", async () => {
+		vi.spyOn(os, "homedir").mockReturnValue(tmp);
+		const file = write("Documents/profile.ts", "export const a = 1;\n");
+		const output: string[] = [];
+		const exitCode = await runClaudeHook({
+			stdin: async () => JSON.stringify({ tool_input: { file_path: file }, cwd: tmp }),
+			write: (s) => output.push(s),
+		});
+		expect(exitCode).toBe(0);
+		expect(output).toEqual([]);
+		expect(fs.existsSync(path.join(tmp, ".aislop"))).toBe(false);
 	});
 });
