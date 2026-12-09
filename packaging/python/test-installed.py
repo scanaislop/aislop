@@ -109,6 +109,7 @@ def verify_engine_selection(project, node, cli, env, run):
     missing = subprocess.run(
         [node, cli, "ci", "--json"],
         cwd=project,
+        check=False,
         env=env,
         capture_output=True,
         text=True,

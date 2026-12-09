@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.24.1 (2026-12-09)
+
+- Restore strict npm installation on Node 20. The agent UI and Expo diagnostics use compatible dependencies, and packaging CI exercises a clean Node 20 install, scan, fix, and rescan.
+- The Go tool installer uses the system tar executable on macOS and Linux to unpack checksum-verified archives. This removes the npm tar dependency. Updated the transitive cross-spawn dependency.
+
 ## 0.24.0 (2026-11-30)
 
 - Set `lint.ruff: project` in the aislop configuration to use your installed Ruff for Python linting and formatting. Use `--ruff project` or `--ruff packaged` for a single scan, CI run, or fix.
