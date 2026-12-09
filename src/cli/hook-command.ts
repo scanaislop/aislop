@@ -219,13 +219,11 @@ const registerCallbacks = (hook: Command): void => {
 		.command("baseline")
 		.description("Capture the current score as the hook baseline")
 		.action(async () => {
-			await withCommandLifecycle(
+			const { exitCode } = await withCommandLifecycle(
 				{ command: "hook_baseline", config: loadConfig(process.cwd()).telemetry },
-				async () => {
-					await hookBaseline();
-					return { exitCode: 0 };
-				},
+				hookBaseline,
 			);
+			if (exitCode !== 0) process.exitCode = exitCode;
 		});
 	hook
 		.command("claude", { hidden: true })

@@ -22,10 +22,13 @@ const hasProjectConfig = (dir: string): boolean =>
 		fs.existsSync(resolveConfigFile(path.join(dir, CONFIG_DIR), name)),
 	);
 
+// path.relative compares case-insensitively on Windows, unlike ===.
+const isSamePath = (a: string, b: string): boolean => path.relative(a, b) === "";
+
 // True when `dir` is the home directory or one of its ancestors.
 const containsHome = (dir: string, home: string): boolean => {
 	const relative = path.relative(dir, home);
-	return !relative.startsWith("..") && !path.isAbsolute(relative);
+	return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 
 /**
@@ -33,9 +36,8 @@ const containsHome = (dir: string, home: string): boolean => {
  * current shell directory: the nearest directory inside the git repository whose .aislop/
  * holds project config or a baseline, else the git top-level, else `cwd`. The home
  * directory is never a project root, since aislop keeps per-user state in ~/.aislop/.
- * Returns null when there is no project: outside a repository, a `cwd` of the home
- * directory, one of its ancestors or a filesystem root would make the hook enumerate
- * every file under it.
+ * Returns null when there is no project: a root that is the home directory, one of its
+ * ancestors or a filesystem root would make the hook enumerate every file under it.
  */
 export const resolveHookRoot = (cwd: string): string | null => {
 	const start = path.resolve(cwd);
@@ -43,14 +45,14 @@ export const resolveHookRoot = (cwd: string): string | null => {
 	const home = path.resolve(os.homedir());
 	let current = start;
 	while (true) {
-		if (current !== home && hasProjectConfig(current)) return current;
-		if (gitRoot ? current === gitRoot : current === home) break;
+		if (!isSamePath(current, home) && hasProjectConfig(current)) return current;
+		if (gitRoot ? current === gitRoot : isSamePath(current, home)) break;
 		const parent = path.dirname(current);
 		if (parent === current) break;
 		current = parent;
 	}
-	if (gitRoot) return gitRoot;
-	return containsHome(start, home) || path.dirname(start) === start ? null : start;
+	const root = gitRoot ?? start;
+	return containsHome(root, home) || path.dirname(root) === root ? null : root;
 };
 
 // Agents may report edited paths relative to their own shell directory, not the project root.

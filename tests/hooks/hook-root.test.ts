@@ -87,6 +87,13 @@ describe("resolveHookRoot", () => {
 		expect(resolveHookRoot(path.join(tmp, "users"))).toBeNull();
 		expect(resolveHookRoot(path.parse(tmp).root)).toBeNull();
 	});
+
+	it("finds no project when the home directory itself is a repository", () => {
+		const home = mkdir("users", "me");
+		vi.spyOn(os, "homedir").mockReturnValue(home);
+		mkdir("users", "me", ".git");
+		expect(resolveHookRoot(mkdir("users", "me", "Documents"))).toBeNull();
+	});
 });
 
 describe("hooks run from a nested cwd", () => {
