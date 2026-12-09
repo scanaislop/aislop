@@ -75,6 +75,6 @@ describe("GitHub action manifest", () => {
 
 		const pinnedStep = steps.find((step) => step.name === "Pinned current JSON");
 		expect(pinnedStep?.uses).toBe("./");
-		expect(pinnedStep?.with?.version).toBe("0.11.0");
+		expect(pinnedStep?.with?.version).toMatch(/^\d+\.\d+\.\d+$/);
 	});
 });

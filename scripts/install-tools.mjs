@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
-import * as tar from "tar";
 import { digestOf, downloadFile } from "./tool-downloads.mjs";
 import { installJavaTools, installJvmSecurityTools } from "./install-java-tools.mjs";
 
@@ -96,9 +96,9 @@ const withExecutableExtension = (name) => (isWindows ? `${name}.exe` : name);
 const info = (message) => console.error(`[aislop] ${message}`);
 const warn = (message) => console.error(`[aislop] ${message}`);
 
-const extractArchive = async (archivePath, extractDir) => {
+const extractArchive = (archivePath, extractDir) => {
 	if (archivePath.endsWith(".tar.gz")) {
-		await tar.x({ file: archivePath, cwd: extractDir });
+		execFileSync("tar", ["-xzf", archivePath, "-C", extractDir]);
 		return;
 	}
 	if (archivePath.endsWith(".zip")) {
@@ -188,7 +188,7 @@ const installTool = async (tool) => {
 		if (actualSha256 !== tool.sha256[PLATFORM_KEY]) {
 			throw new Error(`SHA-256 mismatch for ${tool.name} ${tool.version}`);
 		}
-		await extractArchive(archivePath, extractDir);
+		extractArchive(archivePath, extractDir);
 
 		const extractedBinary = findBinary(
 			extractDir,

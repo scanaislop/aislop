@@ -1,4 +1,5 @@
-import { Box, Text, useInput, useWindowSize } from "ink";
+import { Box, Text, useInput, useStdout } from "ink";
+import { useEffect, useState } from "react";
 import type { SessionStore } from "../../agents/session-state.js";
 import { ActivityPane } from "./ActivityPane.js";
 import { DecisionBar } from "./DecisionBar.js";
@@ -18,7 +19,15 @@ export const AgentApp = ({ store }: { store: SessionStore }) => {
 			process.exit(130);
 		}
 	});
-	const { rows: totalRows } = useWindowSize();
+	const { stdout } = useStdout();
+	const [totalRows, setTotalRows] = useState(stdout.rows || 24);
+	useEffect(() => {
+		const resize = () => setTotalRows(stdout.rows || 24);
+		stdout.on("resize", resize);
+		return () => {
+			stdout.off("resize", resize);
+		};
+	}, [stdout]);
 	const activityRows = Math.max(3, Math.floor((totalRows - 10) / 2));
 
 	return (

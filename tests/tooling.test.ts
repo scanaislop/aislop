@@ -19,37 +19,35 @@ describe("resolveToolBinary", () => {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	});
 
-	it("prefers a system-installed bundled tool (ruff) on PATH over the vendored copy", () => {
-		// The vendored ruff drifts from the project's pinned ruff across style
-		// editions; the project's installed ruff (what CI gates on) must win.
+	it("uses the Ruff on PATH in project mode", () => {
 		const systemRuff = path.join(tempDir, exeName("ruff"));
 		fs.writeFileSync(systemRuff, "");
 		if (process.platform !== "win32") fs.chmodSync(systemRuff, 0o755);
 		process.env.PATH = tempDir;
 
-		expect(resolveToolBinary("ruff")).toBe(systemRuff);
+		expect(resolveToolBinary("ruff", { ruff: "project" })).toBe(systemRuff);
 	});
 
 	it("ignores a non-executable PATH entry and falls back to the vendored/bare name", () => {
 		// existsSync would match a directory (or, on POSIX, a non-executable file) named
 		// like the tool, but spawning it fails - so it must not shadow the bundled copy.
-		const shadow = path.join(tempDir, exeName("ruff"));
+		const shadow = path.join(tempDir, exeName("golangci-lint"));
 		fs.mkdirSync(shadow); // a directory wearing the executable's name
 		process.env.PATH = tempDir;
 
-		const resolved = resolveToolBinary("ruff");
+		const resolved = resolveToolBinary("golangci-lint");
 		expect(resolved).not.toBe(shadow);
-		expect(resolved === "ruff" || resolved.includes(path.join("tools", "bin"))).toBe(true);
+		expect(resolved === "golangci-lint" || resolved.includes(path.join("tools", "bin"))).toBe(true);
 	});
 
 	it("falls back to the vendored binary or bare name when a bundled tool is absent from PATH", () => {
-		process.env.PATH = tempDir; // empty dir: ruff is not here
-		const resolved = resolveToolBinary("ruff");
+		process.env.PATH = tempDir; // empty dir: golangci-lint is not here
+		const resolved = resolveToolBinary("golangci-lint");
 
 		// Never a hit inside the empty PATH dir; either the vendored tools/bin copy
 		// (when present) or the bare name for OS resolution at spawn.
-		expect(resolved).not.toBe(path.join(tempDir, exeName("ruff")));
-		expect(resolved === "ruff" || resolved.includes(path.join("tools", "bin"))).toBe(true);
+		expect(resolved).not.toBe(path.join(tempDir, exeName("golangci-lint")));
+		expect(resolved === "golangci-lint" || resolved.includes(path.join("tools", "bin"))).toBe(true);
 	});
 
 	it("returns the bare name for a non-bundled tool regardless of PATH", () => {

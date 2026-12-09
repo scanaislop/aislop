@@ -16,7 +16,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.0.0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -27,7 +27,35 @@ jobs:
       - name: Build local CLI
         run: pnpm build
 
+      - name: Provide Ruff for scans from a source checkout
+        run: |
+          python3 -m venv "$RUNNER_TEMP/project-ruff"
+          "$RUNNER_TEMP/project-ruff/bin/pip" install ruff==0.17.6
+          echo "$RUNNER_TEMP/project-ruff/bin" >> "$GITHUB_PATH"
+
       - run: node dist/cli.js scan .
+
+      - name: Verify a changed-file Ruff finding and its fix
+        shell: bash
+        run: |
+          cli="$GITHUB_WORKSPACE/dist/cli.js"
+          fixture=$(mktemp -d)
+          cd "$fixture"
+          git init -q
+          git -c user.name=Fixture -c user.email=fixture@localhost commit -qm baseline --allow-empty
+          mkdir .aislop
+          printf 'ci:\n  failBelow: 100\n' > .aislop/config.yml
+          printf '[lint]\nselect = ["UP"]\n' > ruff.toml
+          printf 'def label(value):\n    return "{}".format(value)\n' > example.py
+          git add .
+          status=0
+          node "$cli" ci --changes --base HEAD --ruff project --sarif > "$RUNNER_TEMP/ruff.sarif" || status=$?
+          test "$status" -eq 1
+          jq -e 'any(.runs[].results[]; .ruleId == "ruff/UP032")' "$RUNNER_TEMP/ruff.sarif"
+          node "$cli" fix --ruff project
+          git add example.py
+          node "$cli" ci --changes --base HEAD --ruff project | jq -e '.score == 100'
+
 
   action-smoke:
     name: Action smoke (${{ matrix.case }})
@@ -74,7 +102,7 @@ jobs:
         with:
           directory: ${{ runner.temp }}/aislop-action-fixture
           # Keep this on the latest already-published npm version; release PRs run before the new npm package exists.
-          version: "0.11.0"
+          version: "0.24.0"
 
   quality-gate:
     name: Quality gate
@@ -84,7 +112,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.0.0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
