@@ -15,7 +15,11 @@ const writeFile = (rootDirectory: string, filePath: string, content: string): st
 	return absolutePath;
 };
 
-const buildContext = (rootDirectory: string, files: string[]): EngineContext => ({
+const buildContext = (
+	rootDirectory: string,
+	files: string[],
+	ruff?: "project",
+): EngineContext => ({
 	rootDirectory,
 	languages: ["python"],
 	frameworks: [],
@@ -24,7 +28,7 @@ const buildContext = (rootDirectory: string, files: string[]): EngineContext => 
 	config: {
 		quality: DEFAULT_CONFIG.quality,
 		security: DEFAULT_CONFIG.security,
-		lint: DEFAULT_CONFIG.lint,
+		lint: { ...DEFAULT_CONFIG.lint, ruff },
 	},
 });
 
@@ -101,13 +105,13 @@ process.exit(flagged.length > 0 ? 1 : 0);
 	it("does not report formatting in files the project's ruff config excludes", async () => {
 		const files = writeProject(tmpDir);
 
-		expect(await runRuffFormat(buildContext(tmpDir, files))).toEqual([]);
-		expect(await runRuffLint(buildContext(tmpDir, files))).toEqual([]);
+		expect(await runRuffFormat(buildContext(tmpDir, files, "project"))).toEqual([]);
+		expect(await runRuffLint(buildContext(tmpDir, files, "project"))).toEqual([]);
 	});
 
 	it("passes --force-exclude to every scan and fix invocation", async () => {
 		const files = writeProject(tmpDir);
-		const context = buildContext(tmpDir, files);
+		const context = buildContext(tmpDir, files, "project");
 
 		await runRuffFormat(context);
 		await runRuffLint(context);

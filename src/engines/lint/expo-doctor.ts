@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { runSubprocess } from "../../utils/subprocess.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 
-const esmRequire = createRequire(import.meta.url);
 const ISSUE_PREFIX = "✖ ";
 
 interface ExpoDoctorIssue {
@@ -13,9 +13,9 @@ interface ExpoDoctorIssue {
 	advice: string[];
 }
 
-const resolveExpoDoctorScript = (): string | null => {
+const resolveBundledDoctor = (resolveManifest: () => string): string | null => {
 	try {
-		const packageJsonPath = esmRequire.resolve("expo-doctor/package.json");
+		const packageJsonPath = fileURLToPath(resolveManifest());
 		const pkg = JSON.parse(fs.readFileSync(packageJsonPath, "utf-8")) as {
 			bin?: string | Record<string, string>;
 		};
@@ -25,6 +25,15 @@ const resolveExpoDoctorScript = (): string | null => {
 	} catch {
 		return null;
 	}
+};
+
+export const resolveExpoDoctorScript = (): string | null => {
+	const compatibleManifest = () => import.meta.resolve("expo-doctor-node20/package.json");
+	if (process.versions.node.startsWith("20.")) return resolveBundledDoctor(compatibleManifest);
+	return (
+		resolveBundledDoctor(() => import.meta.resolve("expo-doctor/package.json")) ??
+		resolveBundledDoctor(compatibleManifest)
+	);
 };
 
 const toRuleSuffix = (title: string): string => {
