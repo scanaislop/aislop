@@ -284,6 +284,13 @@ export const hookRun = async (
 
 export const hookBaseline = async (): Promise<void> => {
 	const cwd = resolveHookRoot(process.cwd());
+	if (!cwd) {
+		process.stderr.write(
+			"hook baseline: no project here. Run it inside a git repository or a directory with .aislop/config.yml\n",
+		);
+		process.exitCode = 1;
+		return;
+	}
 	const result = await captureBaseline(cwd);
 	process.stdout.write(
 		renderHookBaseline({ score: result.score, fileCount: result.fileCount, path: result.path }),

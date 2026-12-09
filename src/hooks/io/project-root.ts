@@ -22,13 +22,22 @@ const hasProjectConfig = (dir: string): boolean =>
 		fs.existsSync(resolveConfigFile(path.join(dir, CONFIG_DIR), name)),
 	);
 
+// True when `dir` is the home directory or one of its ancestors.
+const containsHome = (dir: string, home: string): boolean => {
+	const relative = path.relative(dir, home);
+	return !relative.startsWith("..") && !path.isAbsolute(relative);
+};
+
 /**
  * Hook state (lock, baseline, session files) belongs at the project root, not the agent's
  * current shell directory: the nearest directory inside the git repository whose .aislop/
  * holds project config or a baseline, else the git top-level, else `cwd`. The home
  * directory is never a project root, since aislop keeps per-user state in ~/.aislop/.
+ * Returns null when there is no project: outside a repository, a `cwd` of the home
+ * directory, one of its ancestors or a filesystem root would make the hook enumerate
+ * every file under it.
  */
-export const resolveHookRoot = (cwd: string): string => {
+export const resolveHookRoot = (cwd: string): string | null => {
 	const start = path.resolve(cwd);
 	const gitRoot = findGitRoot(start);
 	const home = path.resolve(os.homedir());
@@ -40,7 +49,8 @@ export const resolveHookRoot = (cwd: string): string => {
 		if (parent === current) break;
 		current = parent;
 	}
-	return gitRoot ?? start;
+	if (gitRoot) return gitRoot;
+	return containsHome(start, home) || path.dirname(start) === start ? null : start;
 };
 
 // Agents may report edited paths relative to their own shell directory, not the project root.
