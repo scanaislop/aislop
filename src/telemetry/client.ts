@@ -75,10 +75,8 @@ export const track = (input: TrackInput): TrackResult => {
 	if (isDebug()) {
 		const compact = JSON.stringify({ event: input.event, properties: clean });
 		process.stderr.write(`[telemetry] ${compact}\n`);
-		if (dropped.length > 0) {
-			for (const key of dropped) {
-				process.stderr.write(`[telemetry] dropped non-allowlisted property: ${key}\n`);
-			}
+		for (const key of dropped) {
+			process.stderr.write(`[telemetry] dropped non-allowlisted property: ${key}\n`);
 		}
 	}
 
