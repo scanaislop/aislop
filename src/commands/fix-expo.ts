@@ -1,3 +1,4 @@
+import { resolveExpoDoctorScript } from "../engines/lint/expo-doctor.js";
 import type { EngineContext } from "../engines/types.js";
 import { runSubprocess } from "../utils/subprocess.js";
 
@@ -38,10 +39,15 @@ const removeDisallowedExpoPackages = async (
 ): Promise<void> => {
 	try {
 		onProgress?.("Expo dependency alignment · running expo-doctor");
-		const result = await runSubprocess("npx", ["--yes", "expo-doctor", rootDir], {
-			cwd: rootDir,
-			timeout: INSTALL_TIMEOUT,
-		});
+		const script = resolveExpoDoctorScript();
+		const result = await runSubprocess(
+			script ? process.execPath : "npx",
+			script ? [script, rootDir] : ["--yes", "expo-doctor", rootDir],
+			{
+				cwd: rootDir,
+				timeout: INSTALL_TIMEOUT,
+			},
+		);
 		const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
 
 		const packagePattern = /The package "([^"]+)" should not be installed directly/g;
