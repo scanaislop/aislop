@@ -89,7 +89,11 @@ const parseIssues = (output: string): ExpoDoctorIssue[] => {
 
 const parseConfigError = (output: string): string | null => {
 	const line = output.split("\n").find((candidate) => candidate.trim().startsWith("ConfigError:"));
-	return line ? line.trim() : null;
+	if (line) return line.trim();
+	if (/expo[\\/]bin[\\/]cli config .*exited with non-zero code:/i.test(output)) {
+		return "Expo Doctor could not load the project configuration. Run expo config to see the underlying error.";
+	}
+	return null;
 };
 
 const toDiagnostics = (issues: ExpoDoctorIssue[]): Diagnostic[] =>

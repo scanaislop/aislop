@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runExpoDoctor } from "../../src/engines/lint/expo-doctor.js";
 import type { EngineContext } from "../../src/engines/types.js";
+
+import * as subprocess from "../../src/utils/subprocess.js";
 
 let tmpDir: string;
 
@@ -12,6 +14,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -27,6 +30,21 @@ const makeContext = (rootDirectory: string): EngineContext => ({
 });
 
 describe("runExpoDoctor", () => {
+	it("reports a failed Expo config command from Expo Doctor", async () => {
+		const expo = path.join(tmpDir, "node_modules", "expo");
+		fs.mkdirSync(expo, { recursive: true });
+		fs.writeFileSync(path.join(expo, "package.json"), JSON.stringify({ name: "expo" }));
+		vi.spyOn(subprocess, "runSubprocess").mockResolvedValue({
+			stdout: "",
+			stderr:
+				"Error: node node_modules/expo/bin/cli config --json --full exited with non-zero code: 1",
+			exitCode: 1,
+		});
+		expect(await runExpoDoctor(makeContext(tmpDir))).toMatchObject([
+			{ rule: "expo-doctor/config-error", severity: "warning" },
+		]);
+	});
+
 	it("skips silently (returns [] without running expo-doctor) when the project has no `expo` installed", async () => {
 		// Write a package.json that DECLARES expo as a dep but doesn't have it
 		// installed in node_modules. This mirrors the fresh-clone / missing-
