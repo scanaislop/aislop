@@ -91,6 +91,7 @@ export const runClaudeHook = async (
 	const input = parseClaudeStdin(raw);
 	const agentCwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
 	const cwd = resolveHookRoot(agentCwd);
+	if (!cwd) return 0;
 	const files = resolveHookFiles(cwd, resolveAgentPaths(agentCwd, extractFiles(input)));
 
 	if (files.length === 0) return 0;
@@ -155,6 +156,7 @@ export const runClaudeFileChangedHook = async (
 	const input = parseClaudeFileChangedStdin(raw);
 	const agentCwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
 	const cwd = resolveHookRoot(agentCwd);
+	if (!cwd) return 0;
 
 	const release = acquireHookLock(cwd);
 	if (!release) return 0;
@@ -204,6 +206,7 @@ export const runClaudeStopHook = async (
 	const input = parseClaudeStopStdin(raw);
 	const agentCwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
 	const cwd = resolveHookRoot(agentCwd);
+	if (!cwd) return 0;
 
 	// Avoid infinite Stop loops if the model has already replied to a previous block.
 	if (input.stop_hook_active) return 0;
