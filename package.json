@@ -106,7 +106,7 @@
 		"ink": "^6.8.0",
 		"ink-select-input": "^6.2.0",
 		"knip": "^6.52.0",
-		"oxlint": "^1.96.0",
+		"oxlint": "^1.97.0",
 		"picocolors": "^1.1.1",
 		"picomatch": "^4.0.7",
 		"react": "^19.3.1",
