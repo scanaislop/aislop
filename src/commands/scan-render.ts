@@ -58,41 +58,42 @@ const computeBreakdown = (diagnostics: Diagnostic[]): BreakdownSummary => {
 
 const buildScanNextSteps = (input: {
 	invocation: string;
-	errors: number;
-	warnings: number;
+	needsReview: boolean;
 	fixable: number;
 	hasVulnerableDeps: boolean;
 }): NextStep[] => {
 	const nextSteps: NextStep[] = [];
-	if (input.errors + input.warnings > 0) {
+	if (input.fixable > 0) {
 		nextSteps.push(
+			{
+				emphasis: "primary",
+				label: "Preview",
+				command: `${input.invocation} fix --dry-run`,
+				detail: "review changes without editing files",
+			},
+			{
+				emphasis: "primary",
+				label: "Auto-fix",
+				command: `${input.invocation} fix`,
+				detail: `auto-fix ${input.fixable} issue${input.fixable === 1 ? "" : "s"}`,
+			},
+		);
+	}
+	if (input.needsReview) {
+		nextSteps.push(
+			{
+				emphasis: "muted",
+				label: "Plan",
+				command: `${input.invocation} agent plan`,
+				detail: "check provider and Git setup",
+			},
 			{
 				emphasis: "primary",
 				label: "Agent",
 				command: `${input.invocation} agent`,
 				detail: "run a local worktree repair session",
 			},
-			{
-				emphasis: "primary",
-				label: "Provider",
-				command: `${input.invocation} agent --provider codex`,
-				detail: "or use --provider claude/opencode/pi",
-			},
-			{
-				emphasis: "muted",
-				label: "Preview",
-				command: `${input.invocation} agent plan`,
-				detail: "preview provider, worktree, findings, and publish actions",
-			},
 		);
-	}
-	if (input.fixable > 0) {
-		nextSteps.push({
-			emphasis: "primary",
-			label: "Auto-fix",
-			command: `${input.invocation} fix`,
-			detail: `auto-fix ${input.fixable} issue${input.fixable === 1 ? "" : "s"}`,
-		});
 	}
 	if (input.hasVulnerableDeps) {
 		nextSteps.push({
@@ -187,8 +188,7 @@ export const buildScanRender = (input: BuildScanRenderInput): string => {
 			elapsedMs: input.elapsedMs,
 			nextSteps: buildScanNextSteps({
 				invocation,
-				errors,
-				warnings,
+				needsReview: input.diagnostics.some((d) => !d.fixable && d.severity !== "info"),
 				fixable,
 				hasVulnerableDeps,
 			}),

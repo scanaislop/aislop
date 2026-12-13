@@ -1,6 +1,6 @@
-import type { Diagnostic } from "../engines/types.js";
 import type { AgentProviderSelectionSource } from "../agents/provider-preference.js";
 import type { AgentProviderId, AgentProviderSelection } from "../agents/providers.js";
+import type { Diagnostic } from "../engines/types.js";
 
 export interface AgentOptions {
 	provider: AgentProviderSelection;
@@ -24,6 +24,23 @@ export interface AgentOptions {
 	commitMessage: string;
 	prTitle?: string;
 	ready: boolean;
+}
+
+export interface AgentSessionRunTelemetry {
+	[key: string]: unknown;
+	agent_result: "completed" | "no_agent_findings" | "failed";
+	score_before?: number | null;
+	score_after?: number | null;
+	score_delta?: number;
+	changed_files?: number;
+	provider_passes?: number;
+	tool_calls?: number;
+	output_events?: number;
+	total_tokens?: number;
+	cost_usd?: number;
+	applied?: boolean;
+	published?: boolean;
+	target_met?: boolean;
 }
 
 export interface AgentScanJson {

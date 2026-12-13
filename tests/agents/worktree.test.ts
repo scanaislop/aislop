@@ -15,8 +15,8 @@ import {
 	createAgentWorktree,
 	diffNameOnly,
 	diffNumstat,
-	readAgentRoot,
 	readBinaryDiff,
+	readGitState,
 	removeAgentWorktree,
 } from "../../src/agents/worktree.js";
 
@@ -78,14 +78,24 @@ describe("agent worktrees", () => {
 		expect(exclude).not.toMatch(/^\.aislop\/$/m);
 	});
 
+	it("explains how to start an isolated session before the first commit", async () => {
+		const root = mkdtempSync(path.join(tmpdir(), "aislop-agent-empty-"));
+		tempDirs.push(root);
+		git(root, ["init"]);
+		await expect(createAgentWorktree(root, { inPlace: false })).rejects.toThrow("first commit");
+		expect(existsSync(path.join(root, ".aislop", "worktrees"))).toBe(false);
+		const current = await createAgentWorktree(root, { inPlace: true });
+		expect(current.worktree.created).toBe(false);
+	});
+
 	it("can read the repo root without mutating local git excludes", async () => {
 		const root = createRepo();
 		const excludePath = path.join(root, ".git", "info", "exclude");
 		const before = existsSync(excludePath) ? readFileSync(excludePath, "utf-8") : "";
 
-		// .native() to match readAgentRoot's canonicalization: it expands 8.3 short names, so a
+		// .native() to match readGitState's canonicalization: it expands 8.3 short names, so a
 		// short-form TEMP (e.g. CI's C:\Users\RUNNER~1\...) resolves to the same long path.
-		await expect(readAgentRoot(root)).resolves.toEqual({ root: realpathSync.native(root) });
+		await expect(readGitState(root)).resolves.toMatchObject({ root: realpathSync.native(root) });
 
 		const after = existsSync(excludePath) ? readFileSync(excludePath, "utf-8") : "";
 		expect(after).toBe(before);

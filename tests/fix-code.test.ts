@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { launchAgent, printPrompt } from "../src/commands/fix-code.js";
 import type { Diagnostic } from "../src/engines/types.js";
+import { log } from "../src/ui/logger.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -167,7 +168,14 @@ describe("launchAgent", () => {
 	});
 
 	it("reports error when agent binary is not installed", () => {
-		// kimi is unlikely to be installed in test env
-		launchAgent("kimi", tmpDir, [makeDiagnostic()], 50);
+		const error = vi.spyOn(log, "error").mockImplementation(() => {});
+		vi.stubEnv("PATH", tmpDir);
+		try {
+			launchAgent("kimi", tmpDir, [makeDiagnostic()], 50);
+			expect(error).toHaveBeenCalledWith("kimi is not installed or not in PATH.");
+		} finally {
+			vi.unstubAllEnvs();
+			error.mockRestore();
+		}
 	});
 });

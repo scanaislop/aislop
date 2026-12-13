@@ -25,6 +25,7 @@ describe("agent providers render", () => {
 						authHint: "Run `claude auth login`.",
 					}),
 					providerStatus(2, { installed: false, authenticated: false }),
+					providerStatus(3, { authenticated: null }),
 				],
 			}),
 		);
@@ -33,6 +34,7 @@ describe("agent providers render", () => {
 		expect(out).toContain("Default");
 		expect(out).toMatch(/Provider\s+Codex \(codex\)/);
 		expect(out).toContain("Providers");
+		expect(out).toContain("installed, sign-in unverified");
 		expect(out).toMatch(/✓ Codex/);
 		expect(out).toMatch(/!\s+Claude Code/);
 		expect(out).toMatch(/· OpenCode/);

@@ -1,5 +1,10 @@
 import { runSubprocess } from "../../utils/subprocess.js";
-import { getPythonTargets, getRuffDiagnosticPath, resolveRuffBinary } from "../python-targets.js";
+import {
+	getPythonTargets,
+	getRuffDiagnosticPath,
+	resolveRuffBinary,
+	runRuffFix,
+} from "../python-targets.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 
 export const runRuffFormat = async (context: EngineContext): Promise<Diagnostic[]> => {
@@ -50,17 +55,5 @@ const parseRuffFormatOutput = (output: string, rootDir: string): Diagnostic[] =>
 	return diagnostics;
 };
 
-export const fixRuffFormat = async (context: EngineContext): Promise<void> => {
-	const targets = context.files ? getPythonTargets(context) : [context.rootDirectory];
-	if (context.files && targets.length === 0) return;
-	const ruffBinary = resolveRuffBinary(context);
-	const result = await runSubprocess(ruffBinary, ["format", "--force-exclude", ...targets], {
-		cwd: context.rootDirectory,
-		timeout: 60000,
-	});
-	if (result.exitCode !== 0) {
-		throw new Error(
-			result.stderr || result.stdout || `ruff format exited with code ${result.exitCode}`,
-		);
-	}
-};
+export const fixRuffFormat = (context: EngineContext): Promise<void> =>
+	runRuffFix(context, ["format"]);

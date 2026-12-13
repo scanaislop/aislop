@@ -18,7 +18,13 @@ const getTestFilesForRoot = (rootDirectory: string): string[] =>
 export const getSourceFiles = (context: EngineContext): string[] =>
 	context.files
 		? filterExplicitFiles(context.rootDirectory, context.files)
-		: getSourceFilesForRoot(context.rootDirectory);
+		: filterProjectFiles(
+				context.rootDirectory,
+				listProjectFiles(context.rootDirectory),
+				[],
+				context.excludePatterns,
+				context.includePatterns,
+			);
 
 export const getProjectSourceFiles = (context: EngineContext): string[] => {
 	if (context.projectFiles) {

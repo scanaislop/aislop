@@ -26,26 +26,14 @@ import {
 	verifyDiff,
 } from "./agent-session-steps.js";
 import { printAgentSessionSummary, providerSourceLabel } from "./agent-session-summary.js";
-import { type AgentOptions, type AgentScanJson, summarizeAgentScan } from "./agent-types.js";
+import {
+	type AgentOptions,
+	type AgentScanJson,
+	type AgentSessionRunTelemetry,
+	summarizeAgentScan,
+} from "./agent-types.js";
 
 type AgentWorktreeState = Awaited<ReturnType<typeof createAgentWorktree>>;
-
-export interface AgentSessionRunTelemetry {
-	[key: string]: unknown;
-	agent_result: "completed" | "no_agent_findings" | "failed";
-	score_before?: number | null;
-	score_after?: number | null;
-	score_delta?: number;
-	changed_files?: number;
-	provider_passes?: number;
-	tool_calls?: number;
-	output_events?: number;
-	total_tokens?: number;
-	cost_usd?: number;
-	applied?: boolean;
-	published?: boolean;
-	target_met?: boolean;
-}
 
 const scoreDelta = (before: number | null, after: number | null): number | undefined =>
 	typeof before === "number" && typeof after === "number" ? after - before : undefined;
@@ -102,9 +90,13 @@ const runSafeFixStep = (tui: AgentTui, cwd: string, options: AgentOptions): void
 	tui.complete({ status: "done", label: "Safe fixer finished" });
 };
 
-const selectFindings = (tui: AgentTui, cwd: string, limit: number, pass: number): Diagnostic[] => {
+const selectFindings = (
+	tui: AgentTui,
+	scan: AgentScanJson,
+	limit: number,
+	pass: number,
+): Diagnostic[] => {
 	tui.start(`Pass ${pass}: selecting findings`);
-	const scan = scanJson(cwd);
 	const findings = selectAgentFindings(scan.diagnostics, limit);
 	tui.setMetric("Selected", findings.length);
 	tui.complete({
@@ -135,6 +127,7 @@ export const runAgentSession = async (
 	let changedFiles: string[] = [];
 	let applied = false;
 	let published: PublishAgentDiffResult | null = null;
+	let stage = "worktree";
 	try {
 		created = await prepareWorktree(tui, resolvedDir, options);
 		const sessionCwd = resolveAgentSessionCwd(created, resolvedDir);
@@ -180,17 +173,20 @@ export const runAgentSession = async (
 			branch: created.state.branch,
 			head: created.state.head,
 		});
+		stage = "baseline";
 		const before = scanBaseline(tui, sessionCwd);
 		session.append("scan.baseline", summarizeAgentScan(before));
+		stage = "safe_fix";
 		runSafeFixStep(tui, sessionCwd, options);
-		await tracker.refresh("safe fix");
-		const afterFix = scanJson(sessionCwd);
+		if (!options.noFix) await tracker.refresh("safe fix");
+		stage = "rescan";
+		const afterFix = options.noFix ? before : scanJson(sessionCwd);
 		tui.setMetric("Score", `${before.score ?? "not scored"} -> ${afterFix.score ?? "not scored"}`);
 		session.append(options.noFix ? "fix.safe.skipped" : "fix.safe.finished", {
 			scan: summarizeAgentScan(afterFix),
 		});
 		let pass = 1;
-		const findings = selectFindings(tui, sessionCwd, options.limit, pass);
+		const findings = selectFindings(tui, afterFix, options.limit, pass);
 		session.append("findings.selected", {
 			pass,
 			count: findings.length,
@@ -229,20 +225,20 @@ export const runAgentSession = async (
 				target_met: atTarget,
 			};
 		}
-		await runProviderStep({
+		const providerInput = {
 			tui,
 			session,
 			selected,
 			worktreePath: sessionCwd,
 			diffRoot: created.worktree.path,
-			findings,
-			score: afterFix.score,
 			options,
 			usage,
 			stats,
 			tracker,
-			pass,
-		});
+		};
+		stage = "provider";
+		await runProviderStep({ ...providerInput, findings, score: afterFix.score, pass });
+		stage = "verify";
 		let verified = await verifyDiff(
 			tui,
 			sessionCwd,
@@ -268,30 +264,25 @@ export const runAgentSession = async (
 		) {
 			pass += 1;
 			const passStartScore = verified.after.score;
-			const nextFindings = selectFindings(tui, sessionCwd, options.limit, pass);
+			const nextFindings = selectFindings(tui, verified.after, options.limit, pass);
 			session.append("findings.selected", {
 				pass,
 				count: nextFindings.length,
 				findings: nextFindings.map(summarizeAgentFinding),
 				source: "continue",
 			});
+			stage = "provider";
 			await runProviderStep({
-				tui,
-				session,
-				selected,
-				worktreePath: sessionCwd,
-				diffRoot: created.worktree.path,
+				...providerInput,
 				findings: nextFindings,
-				score: verified.after.score,
-				options,
-				usage,
-				stats,
-				tracker,
+				score: passStartScore,
 				pass,
 			});
+			stage = "verify";
 			verified = await verifyDiff(tui, sessionCwd, before, options, session, pass, passStartScore);
 		}
 		changedFiles = verified.changedFiles;
+		stage = "apply";
 		applied = await maybeApplyDiff({
 			options,
 			changedFiles,
@@ -316,6 +307,7 @@ export const runAgentSession = async (
 				base: options.base,
 				ready: options.ready,
 			});
+			stage = "publish";
 			published = await publishAgentDiff({
 				cwd: created.worktree.path,
 				originalBranch: created.state.branch,
@@ -351,6 +343,7 @@ export const runAgentSession = async (
 				pr: options.pr,
 			});
 		}
+		stage = "summary";
 		session.append("session.completed", {
 			durationMs: Math.round(performance.now() - started),
 			scoreBefore: before.score,
@@ -399,12 +392,17 @@ export const runAgentSession = async (
 		};
 	} catch (error) {
 		session?.append("session.failed", {
+			stage,
 			message: error instanceof Error ? error.message : String(error),
 		});
 		await tui.abort();
 		log.error(error instanceof Error ? error.message : String(error));
 		process.exitCode = 1;
-		return { agent_result: "failed", errorKind: errorKindFromException(error) };
+		return {
+			agent_result: "failed",
+			failed_stage: stage,
+			errorKind: errorKindFromException(error),
+		};
 	} finally {
 		const safeToCleanup =
 			changedFiles.length === 0 || applied || Boolean(published) || options.cleanup;

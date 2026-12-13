@@ -28,6 +28,8 @@ Command events additionally carry: `command`, `language_summary`, per-language f
 
 When a command fails, its `cli_command_completed` event adds `error_kind` (`config_invalid` / `engine_crash` / `provider_unavailable` / `timeout` / `unknown`), `error_name` (the error class, sent only when it is a plain identifier such as `TypeError`), and `error_code` (a short machine code such as `ENOENT`). Scans whose engines crash add `engines_failed`, a list of engine names.
 
+For a failed `aislop agent` run, `cli_command_completed` includes a fixed `failed_stage` label such as `git_root`, `provider_setup`, `worktree`, `baseline`, `safe_fix`, `rescan`, `provider`, `verify`, `apply`, `publish`, `summary`, or `background_launch`. The label identifies where the run stopped. Provider output, prompts and local transcripts stay out of telemetry.
+
 `cli_command_failed` is a separate, smaller event with its own shape: `failed_stage` (`uncaught_exception` / `unhandled_rejection` / `main`), `error_name`, and `error_code` when one is available. It has no `error_kind`.
 
 Error messages, stack traces, and file paths are never sent.

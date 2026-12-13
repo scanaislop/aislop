@@ -43,6 +43,7 @@ export const PROVIDERS: AgentProvider[] = [
 			"-p",
 			"--output-format",
 			"stream-json",
+			"--verbose",
 			"--max-turns",
 			String(opts.maxTurns),
 			prompt,
@@ -93,7 +94,8 @@ const checkAuth = (provider: AgentProvider): boolean | null => {
 		encoding: "utf-8",
 		timeout: PROVIDER_PROBE_TIMEOUT_MS,
 	});
-	return (provider.authCheck.okExitCodes ?? [0]).includes(result.status ?? 1);
+	if (result.error || result.status === null) return null;
+	return (provider.authCheck.okExitCodes ?? [0]).includes(result.status);
 };
 
 export const getProviderStatuses = (): ProviderStatus[] =>

@@ -93,7 +93,7 @@ const renderActionRows = (steps: NextStep[], t: Theme): string[] => {
 
 	const labelWidth = Math.max(...actionSteps.map((step) => step.label?.length ?? 0));
 	const commandWidth = Math.max(...actionSteps.map((step) => step.command?.length ?? 0));
-	const lines = [` ${style(t, "bold", "Agent repair plan")}`];
+	const lines = [` ${style(t, "bold", "Next steps")}`];
 	for (const step of actionSteps) {
 		const label = padEnd(step.label ?? "", labelWidth);
 		const command = padEnd(step.command ?? "", commandWidth);
