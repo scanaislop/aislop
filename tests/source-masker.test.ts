@@ -309,6 +309,14 @@ describe("maskStringsAndComments recognises regex literals", () => {
 		const out = maskStringsAndComments("const r = a / b + c;\n", ".ts");
 		expect(out).toContain("const r = a / b + c;");
 	});
+
+	it("does not read a JSX closing tag as the start of a regex", () => {
+		const src = "const a = <i><b>{p}</b></i>;\nconst c = <><b>{q}</b></>;\n";
+		// `</` closes a JSX element or fragment; blanking from it to the next `/` on the
+		// line would delete `}` characters and unbalance every brace after it.
+		expect(maskStringsAndComments(src, ".jsx")).toBe(src);
+		expect(maskStringsAndComments(src, ".tsx")).toBe(src);
+	});
 });
 
 describe("maskStringsAndComments understands Rust literals", () => {
