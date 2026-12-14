@@ -7,13 +7,14 @@ import {
 	providerIds,
 	resolveProvider,
 } from "../agents/providers.js";
+import { MISSING_AGENT_COMMIT, readGitState } from "../agents/worktree.js";
 import type { Diagnostic } from "../engines/types.js";
 import { renderDisplayRows, renderDisplaySection } from "../ui/display.js";
 import { renderHeader } from "../ui/header.js";
 import { log } from "../ui/logger.js";
-import { runSubprocess } from "../utils/subprocess.js";
 import { APP_VERSION } from "../version.js";
 import { scanJson } from "./agent-local-cli.js";
+import { providerSourceLabel } from "./agent-session-summary.js";
 import type { AgentOptions, AgentScanJson } from "./agent-types.js";
 
 interface AgentPlanGitState {
@@ -33,34 +34,13 @@ interface AgentPlan {
 	options: AgentOptions;
 }
 
-const readGitPlanState = async (directory: string): Promise<AgentPlanGitState> => {
-	const rootResult = await runSubprocess("git", ["rev-parse", "--show-toplevel"], {
-		cwd: path.resolve(directory),
-	});
-	if (rootResult.exitCode !== 0 || !rootResult.stdout.trim()) {
-		throw new Error("aislop agent plan needs to run inside a git repository.");
-	}
-	const root = rootResult.stdout.trim();
-	const [branch, head, status] = await Promise.all([
-		runSubprocess("git", ["branch", "--show-current"], { cwd: root }),
-		runSubprocess("git", ["rev-parse", "--short", "HEAD"], { cwd: root }),
-		runSubprocess("git", ["status", "--porcelain"], { cwd: root }),
-	]);
-	return {
-		root,
-		branch: branch.stdout.trim() || null,
-		head: head.stdout.trim(),
-		dirty: status.stdout.trim().length > 0,
-	};
-};
-
 export const buildAgentPlanBlockers = (input: {
 	git: AgentPlanGitState;
 	provider: ProviderStatus | null;
 	options: AgentOptions;
 }): string[] => {
 	const blockers: string[] = [];
-	if (!input.provider || !input.provider.installed) {
+	if (!input.provider?.installed) {
 		blockers.push(
 			`No usable provider found. Installed providers: ${
 				getProviderStatuses()
@@ -72,7 +52,9 @@ export const buildAgentPlanBlockers = (input: {
 	} else if (input.provider.authenticated === false) {
 		blockers.push(`${input.provider.provider.label} is installed but not authenticated.`);
 	}
-	if (!input.options.inPlace && input.git.dirty) {
+	if (!input.options.inPlace && !input.git.head) {
+		blockers.push(MISSING_AGENT_COMMIT);
+	} else if (!input.options.inPlace && input.git.dirty) {
 		blockers.push(
 			"Isolated worktree mode needs a clean checkout. Commit/stash changes or use --in-place.",
 		);
@@ -88,17 +70,11 @@ const providerText = (provider: ProviderStatus | null): string => {
 	const state = provider.installed
 		? provider.authenticated === false
 			? "auth needed"
-			: "ready"
+			: provider.authenticated === null
+				? "sign-in unverified"
+				: "ready"
 		: "not installed";
 	return `${provider.provider.label} (${state}${provider.version ? `, ${provider.version}` : ""})`;
-};
-
-const providerSourceText = (options: AgentOptions): string => {
-	if (options.providerSource === "cli") return "--provider flag";
-	if (options.providerSource === "preference") {
-		return `saved local default (${options.providerPreference ?? options.provider})`;
-	}
-	return "auto-detect installed provider";
 };
 
 const actionRows = (plan: AgentPlan): Array<{ label: string; value: string }> => {
@@ -111,8 +87,8 @@ const actionRows = (plan: AgentPlan): Array<{ label: string; value: string }> =>
 		{
 			label: "Provider",
 			value:
-				plan.findings.length === 0 || (plan.scan.score ?? 0) >= plan.options.targetScore
-					? "skip; target already met or no selected findings"
+				plan.findings.length === 0
+					? "skip when no findings remain"
 					: `run ${plan.provider?.provider.label ?? "selected provider"} with ${plan.findings.length} finding${plan.findings.length === 1 ? "" : "s"}`,
 		},
 		{
@@ -165,7 +141,7 @@ export const renderAgentPlan = (plan: AgentPlan): string => {
 				},
 				{ label: "Checkout", value: plan.git.dirty ? "dirty" : "clean" },
 				{ label: "Provider", value: providerText(plan.provider) },
-				{ label: "Source", value: providerSourceText(plan.options) },
+				{ label: "Source", value: providerSourceLabel(plan.options) },
 				{
 					label: "Score",
 					value: `${plan.scan.score ?? "not scored"} / 100 (${plan.scan.diagnostics.length} findings)`,
@@ -210,7 +186,7 @@ export const renderAgentPlan = (plan: AgentPlan): string => {
 export const agentPlanCommand = async (directory: string, options: AgentOptions): Promise<void> => {
 	try {
 		const requestedDirectory = path.resolve(directory);
-		const git = await readGitPlanState(directory);
+		const git = await readGitState(requestedDirectory);
 		const providerChoice = resolveAgentProviderSelection({
 			root: git.root,
 			requested: options.provider,

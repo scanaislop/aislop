@@ -272,6 +272,8 @@ aislop agent watch            # stream the latest session transcript
 aislop agent stop             # stop the latest running background session
 ```
 
+Start with `aislop agent plan` to check the provider and repository. An isolated session needs a clean Git checkout with at least one commit. Use `--in-place` only if you want the agent to edit your current checkout directly. If sign-in is unverified, check the provider’s own CLI before starting a session.
+
 No OpenAI or Anthropic API key is requested by `aislop`; provider CLIs use their own existing local auth. A saved provider default lives in `.aislop/agent/provider.json` and is kept out of commits through the repo's local Git exclude. Session transcripts live under `.aislop/agent/sessions/`, and agent sessions/worktrees are also excluded locally. Provider JSONL is normalized in the terminal stream while raw lines stay in the transcript.
 
 ### Hand off to agent

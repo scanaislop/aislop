@@ -4,19 +4,25 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const USER_AGENT = "aislop-installer";
-const DOWNLOAD_ATTEMPTS = 3;
+const DOWNLOAD_ATTEMPTS = 4;
+const MAX_RETRY_WAIT_MS = 60_000;
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const downloadError = (message, retryable) =>
-	Object.assign(new Error(message), { retryable });
+const retryAfterMs = (value) => {
+	if (!value) return 0;
+	if (/^\d+$/.test(value)) return Number(value) * 1000;
+	const date = Date.parse(value);
+	return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
+};
 
 export const downloadFile = async (url, destination) => {
-	let lastError = null;
-	for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt += 1) {
+	for (let attempt = 1; ; attempt++) {
+		let response;
+		const backoff = 1000 * 2 ** (attempt - 1);
 		try {
-			const response = await fetch(url, {
+			response = await fetch(url, {
 				headers: { "User-Agent": USER_AGENT },
 			});
 			if (response.ok && response.body) {
@@ -26,16 +32,23 @@ export const downloadFile = async (url, destination) => {
 				);
 				return;
 			}
-			const message = `Failed to download ${url} (${response.status})`;
-			lastError = downloadError(message, RETRYABLE_HTTP_STATUSES.has(response.status));
-			if (!lastError.retryable) throw lastError;
 		} catch (error) {
-			lastError = error instanceof Error ? error : new Error(String(error));
-			if (lastError.retryable === false || attempt === DOWNLOAD_ATTEMPTS) break;
+			if (attempt >= DOWNLOAD_ATTEMPTS) throw error;
+			await sleep(backoff);
+			continue;
 		}
-		await sleep(400 * attempt);
+
+		await response.body?.cancel();
+		const delay = Math.max(backoff, retryAfterMs(response.headers.get("retry-after")));
+		if (
+			!RETRYABLE_HTTP_STATUSES.has(response.status) ||
+			attempt >= DOWNLOAD_ATTEMPTS ||
+			delay > MAX_RETRY_WAIT_MS
+		) {
+			throw new Error(`Failed to download ${url} (${response.status})`);
+		}
+		await sleep(delay);
 	}
-	throw lastError ?? new Error(`Failed to download ${url}`);
 };
 
 export const digestOf = async (filePath, algorithm, encoding) => {

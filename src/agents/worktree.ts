@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { runSubprocess } from "../utils/subprocess.js";
 
+export const MISSING_AGENT_COMMIT =
+	"An isolated worktree needs a Git commit. Create your first commit or use --in-place to edit this checkout.";
+
 interface GitState {
 	root: string;
 	gitCommonDir: string;
@@ -21,8 +24,8 @@ const timestamp = (): string =>
 	new Date().toISOString().replace(/[-:]/g, "").replace(/\..+$/, "").replace("T", "-");
 
 const readDirty = async (gitRoot: string): Promise<boolean> => {
-	const status = await runSubprocess("git", ["status", "--porcelain"], { cwd: gitRoot });
-	return status.stdout.trim().length > 0;
+	const status = await runGit(gitRoot, ["status", "--porcelain"]);
+	return status.trim().length > 0;
 };
 
 const splitNull = (value: string): string[] => value.split("\0").filter(Boolean);
@@ -77,18 +80,21 @@ const readDiffIncludingUntracked = async (
 	}
 };
 
-const readGitState = async (cwd: string): Promise<GitState> => {
+export const readGitState = async (cwd: string): Promise<GitState> => {
 	const root = await runSubprocess("git", ["rev-parse", "--show-toplevel"], { cwd });
 	if (root.exitCode !== 0 || !root.stdout) {
 		throw new Error("aislop agent needs to run inside a git repository.");
 	}
 	const gitRoot = root.stdout.trim();
-	const [branch, head, status, gitCommonDir] = await Promise.all([
+	const [branch, head, dirty, gitCommonDir] = await Promise.all([
 		runSubprocess("git", ["branch", "--show-current"], { cwd: gitRoot }),
 		runSubprocess("git", ["rev-parse", "--short", "HEAD"], { cwd: gitRoot }),
-		runSubprocess("git", ["status", "--porcelain"], { cwd: gitRoot }),
+		readDirty(gitRoot),
 		runSubprocess("git", ["rev-parse", "--git-common-dir"], { cwd: gitRoot }),
 	]);
+	if (gitCommonDir.exitCode !== 0 || !gitCommonDir.stdout.trim()) {
+		throw new Error("Could not locate the Git metadata directory. Check repository permissions.");
+	}
 	const commonDir = gitCommonDir.stdout.trim();
 	// `git rev-parse --show-toplevel` reports forward slashes even on Windows; canonicalize to
 	// the OS-native real path. .native() (GetFinalPathNameByHandle) also expands 8.3 short names
@@ -100,7 +106,7 @@ const readGitState = async (cwd: string): Promise<GitState> => {
 		gitCommonDir: path.isAbsolute(commonDir) ? commonDir : path.resolve(nativeRoot, commonDir),
 		branch: branch.stdout.trim() || null,
 		head: head.stdout.trim(),
-		dirty: status.stdout.trim().length > 0,
+		dirty,
 	};
 };
 
@@ -131,13 +137,11 @@ export const prepareAgentLocalState = async (cwd: string): Promise<{ root: strin
 	return { root: state.root };
 };
 
-export const readAgentRoot = async (cwd: string): Promise<{ root: string }> => {
-	const state = await readGitState(cwd);
-	return { root: state.root };
-};
-
 export const createAgentWorktree = async (cwd: string, opts: { inPlace: boolean }) => {
 	const state = await readGitState(cwd);
+	if (!opts.inPlace && !state.head) {
+		throw new Error(MISSING_AGENT_COMMIT);
+	}
 	ensureLocalAislopExclude(state.gitCommonDir);
 	state.dirty = await readDirty(state.root);
 	if (opts.inPlace) {

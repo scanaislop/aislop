@@ -1,0 +1,31 @@
+name: Published CLI on Node 20
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AISLOP_NO_TELEMETRY: '1'
+      AISLOP_NO_UPDATE_NOTIFIER: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: Install the public npm release and verify scan, fix, and rescan
+        run: |
+          cd "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/installed" --engine-strict --force=false --no-audit --no-fund aislop@latest
+          cli="$RUNNER_TEMP/installed/node_modules/aislop/dist/cli.js"
+          node "$cli" --version
+          python3 "$GITHUB_WORKSPACE/packaging/python/test-installed.py" "$cli"

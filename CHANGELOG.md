@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.24.2 (2026-12-14)
+
+- Fix Claude Code startup in streaming mode and show clearer Git and provider setup guidance.
+- Reuse completed scans when selecting agent findings and report which stage failed without sending error text.
+- Show `aislop fix --dry-run` before `aislop fix` when a scan finds automatic fixes.
+- Keep Python lint and formatting fixes within the files selected for scanning, including projects with an `.aislopignore` file.
+- Pin Knip to 6.55.0 so fresh npm installs with strict engine checks work on Node 20.
+- Retry temporary tool download failures with exponential backoff. The installer honours `Retry-After` and stops if the requested wait exceeds one minute.
+- Update Biome to 2.6.10 and oxlint to 1.97.0.
+
 ## 0.24.1 (2026-12-09)
 
 - Restore strict npm installation on Node 20. The agent UI and Expo diagnostics use compatible dependencies, and packaging CI exercises a clean Node 20 install, scan, fix, and rescan.

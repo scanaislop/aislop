@@ -1,6 +1,11 @@
 import { runSubprocess } from "../../utils/subprocess.js";
 import { filterConsumedFacadeImports } from "../python-facade.js";
-import { getPythonTargets, getRuffDiagnosticPath, resolveRuffBinary } from "../python-targets.js";
+import {
+	getPythonTargets,
+	getRuffDiagnosticPath,
+	resolveRuffBinary,
+	runRuffFix,
+} from "../python-targets.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 
 interface RuffDiagnostic {
@@ -74,38 +79,8 @@ export const runRuffLint = async (
 	}
 };
 
-const ruffLintFixArgs = (context: EngineContext, unsafe: boolean): string[] => {
-	const targets = context.files ? getPythonTargets(context) : [context.rootDirectory];
-	const args = ["check", "--fix", "--exit-zero", "--force-exclude"];
-	if (unsafe) args.push("--unsafe-fixes");
-	args.push(...targets);
-	return args;
-};
+export const fixRuffLint = (context: EngineContext): Promise<void> =>
+	runRuffFix(context, ["check", "--fix", "--exit-zero"]);
 
-export const fixRuffLint = async (context: EngineContext): Promise<void> => {
-	if (context.files && getPythonTargets(context).length === 0) return;
-	const ruffBinary = resolveRuffBinary(context);
-	const result = await runSubprocess(ruffBinary, ruffLintFixArgs(context, false), {
-		cwd: context.rootDirectory,
-		timeout: 60000,
-	});
-	if (result.exitCode !== 0) {
-		throw new Error(
-			result.stderr || result.stdout || `ruff check --fix exited with code ${result.exitCode}`,
-		);
-	}
-};
-
-export const fixRuffLintForce = async (context: EngineContext): Promise<void> => {
-	if (context.files && getPythonTargets(context).length === 0) return;
-	const ruffBinary = resolveRuffBinary(context);
-	const result = await runSubprocess(ruffBinary, ruffLintFixArgs(context, true), {
-		cwd: context.rootDirectory,
-		timeout: 60000,
-	});
-	if (result.exitCode !== 0) {
-		throw new Error(
-			result.stderr || result.stdout || `ruff check --fix exited with code ${result.exitCode}`,
-		);
-	}
-};
+export const fixRuffLintForce = (context: EngineContext): Promise<void> =>
+	runRuffFix(context, ["check", "--fix", "--exit-zero", "--unsafe-fixes"]);
