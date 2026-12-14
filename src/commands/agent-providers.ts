@@ -16,7 +16,7 @@ import { APP_VERSION } from "../version.js";
 const providerState = (status: ProviderStatus): string => {
 	if (!status.installed) return "not installed";
 	if (status.authenticated === false) return "installed, auth needed";
-	return "ready";
+	return status.authenticated === null ? "installed, sign-in unverified" : "ready";
 };
 
 const providerStatusItem = (status: ProviderStatus): DisplayStatusItem => {

@@ -48,14 +48,11 @@ describe("scan render", () => {
 		expect(out).toContain("Scan result");
 		expect(out).toContain("my-app");
 		expect(out).toMatch(/89 \/ 100\s+Healthy/);
-		expect(out).toContain("Agent repair plan");
+		expect(out).toContain("Next steps");
 		expect(out).toMatch(/Agent\s+aislop agent\s+run a local worktree repair session/);
-		expect(out).toMatch(
-			/Provider\s+aislop agent --provider codex\s+or use --provider claude\/opencode\/pi/,
-		);
-		expect(out).toMatch(
-			/Preview\s+aislop agent plan\s+preview provider, worktree, findings, and publish actions/,
-		);
+		expect(out).toMatch(/Preview\s+aislop fix --dry-run\s+review changes without editing files/);
+		expect(out).toMatch(/Plan\s+aislop agent plan\s+check provider and Git setup/);
+		expect(out.indexOf("aislop fix --dry-run")).toBeLessThan(out.indexOf("aislop agent plan"));
 		expect(out).toMatch(/Auto-fix\s+aislop fix\s+auto-fix 1 issue/);
 		expect(out).not.toContain("aislop fix --claude");
 		expect(out).toContain("Share this report: aislop scan --share");
@@ -79,6 +76,7 @@ describe("scan render", () => {
 		);
 
 		expect(out).not.toContain("Share this report");
+		expect(out).not.toContain("fix --dry-run");
 	});
 
 	it("prints the share block instead of the hint when --share is set", () => {

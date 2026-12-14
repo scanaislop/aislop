@@ -106,7 +106,7 @@ describe("summary", () => {
 				opts,
 			),
 		);
-		expect(out).toContain("Agent repair plan");
+		expect(out).toContain("Next steps");
 		expect(out).toMatch(/Agent\s+aislop agent\s+run a local worktree repair session/);
 		expect(out).toMatch(/Auto-fix\s+aislop fix\s+auto-fix 3 issues/);
 	});

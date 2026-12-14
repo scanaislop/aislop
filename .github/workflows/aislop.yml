@@ -75,9 +75,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/aislop-action-fixture"
           cat > "$RUNNER_TEMP/aislop-action-fixture/package.json" <<'JSON'
-          {"type":"module"}
+          {"name":"action-fixture","private":true,"type":"module","knip":{"entry":["index.ts"]}}
           JSON
-          cat > "$RUNNER_TEMP/aislop-action-fixture/index.ts" <<'TS'
+          cd "$RUNNER_TEMP/aislop-action-fixture"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          mkdir .aislop
+          printf 'ci:\n  failBelow: 100\n' > .aislop/config.yml
+          cat > index.ts <<'TS'
           export const add = (left: number, right: number): number => left + right;
           TS
 
@@ -102,7 +106,7 @@ jobs:
         with:
           directory: ${{ runner.temp }}/aislop-action-fixture
           # Keep this on the latest already-published npm version; release PRs run before the new npm package exists.
-          version: "0.24.0"
+          version: "0.24.1"
 
   quality-gate:
     name: Quality gate

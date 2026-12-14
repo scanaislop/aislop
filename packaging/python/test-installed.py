@@ -47,12 +47,21 @@ def verify(cli, project):
     body = '\n\ndef load_zone():\n    return httpx, ZoneInfo("UTC"), unknown_zone\n'
     expected = "from zoneinfo import ZoneInfo\n\nimport httpx\n" + body
     source.write_text("import httpx\nimport os\nfrom zoneinfo import ZoneInfo\n" + body)
+    ignored = project / "code_samples" / "ignored.py"
+    ignored.parent.mkdir()
+    excluded = project / "excluded.py"
+    (project / ".aislopignore").write_text("excluded.py\n")
+    untouched = "import sys\nresult= 42\n"
+    for file in (ignored, excluded):
+        file.write_text(untouched)
     before = scan()
     assert {"ruff/I001", "ruff/F401", "ruff/F821"} <= before.keys(), before
     assert "ruff/unsupported-rules" not in before
     assert not before["ruff/F821"]["fixable"]
     run("fix", ".")
     assert source.read_text() == expected, source.read_text()
+    for file in (ignored, excluded):
+        assert file.read_text() == untouched, f"fix modified {file.name}"
     after = scan()
     assert {key for key in after if key.startswith("ruff/")} == {"ruff/F821"}, after
     source.write_text(expected.replace(", unknown_zone", ""))

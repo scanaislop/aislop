@@ -112,6 +112,32 @@ describe("agent plan", () => {
 		expect(out).toMatch(/Source\s+saved local default \(codex\)/);
 	});
 
+	it("shows the provider handoff when actionable findings remain above target", () => {
+		const out = strip(
+			renderAgentPlan({
+				directory: "/repo",
+				git: { root: "/repo", branch: "main", head: "abc123", dirty: false },
+				provider: providerStatus(),
+				scan: { ...scan(), score: 95 },
+				findings: [diagnostic()],
+				blockers: [],
+				options: options({ targetScore: 90, noFix: true }),
+			}),
+		);
+		expect(out).toMatch(/Provider\s+run Codex with 1 finding/);
+	});
+
+	it("requires a first commit only for isolated worktrees", () => {
+		const input = {
+			git: { root: "/repo", branch: "main", head: "", dirty: false },
+			provider: providerStatus(),
+		};
+		expect(buildAgentPlanBlockers({ ...input, options: options() })).toEqual([
+			expect.stringContaining("first commit"),
+		]);
+		expect(buildAgentPlanBlockers({ ...input, options: options({ inPlace: true }) })).toEqual([]);
+	});
+
 	it("reports blockers for dirty isolated worktrees and noninteractive background apply", () => {
 		const blockers = buildAgentPlanBlockers({
 			git: { root: "/repo", branch: "main", head: "abc123", dirty: true },

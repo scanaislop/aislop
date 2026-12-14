@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { AislopConfig } from "../config/index.js";
 import type { ProjectInfo } from "../utils/discover.js";
 import { getSourceFiles } from "../utils/source-files.js";
+import { chunkFilePaths, runSubprocess } from "../utils/subprocess.js";
 import { missingRuffMessage, resolveToolBinary } from "../utils/tooling.js";
 import type { EngineContext } from "./types.js";
 
@@ -53,3 +54,22 @@ export const resolveRuffBinary = (context: EngineContext): string =>
 		projectRoot:
 			context.config.allowProjectLocalTools === false ? undefined : context.rootDirectory,
 	});
+
+export const runRuffFix = async (context: EngineContext, args: string[]): Promise<void> => {
+	const targets = getPythonTargets(context);
+	if (targets.length === 0) return;
+	const binary = resolveRuffBinary(context);
+	for (const batch of chunkFilePaths(targets)) {
+		const result = await runSubprocess(binary, [...args, "--force-exclude", "--", ...batch], {
+			cwd: context.rootDirectory,
+			timeout: 60000,
+		});
+		if (result.exitCode !== 0) {
+			throw new Error(
+				result.stderr ||
+					result.stdout ||
+					`ruff ${args.join(" ")} exited with code ${result.exitCode}`,
+			);
+		}
+	}
+};

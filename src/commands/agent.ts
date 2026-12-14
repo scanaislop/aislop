@@ -1,25 +1,23 @@
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { resolveAgentProviderSelection } from "../agents/provider-preference.js";
-import { getProviderStatuses, type ProviderStatus, resolveProvider } from "../agents/providers.js";
-import { readAgentRoot } from "../agents/worktree.js";
+import {
+	getProviderStatuses,
+	type ProviderStatus,
+	providerIds,
+	resolveProvider,
+} from "../agents/providers.js";
+import { MISSING_AGENT_COMMIT, readGitState } from "../agents/worktree.js";
+import { errorKindFromException } from "../telemetry/index.js";
 import { renderDisplayRows, renderDisplaySection } from "../ui/display.js";
 import { renderHeader } from "../ui/header.js";
 import { log } from "../ui/logger.js";
-import { agentConnectCommand } from "./agent-connect.js";
-import { errorKindFromException } from "../telemetry/index.js";
 import { APP_VERSION } from "../version.js";
 import { launchAgentInBackground, renderBackgroundLaunch } from "./agent-background.js";
-import { runAgentSession, type AgentSessionRunTelemetry } from "./agent-session.js";
-import type { AgentOptions } from "./agent-types.js";
-
-const providerSourceText = (options: AgentOptions): string => {
-	if (options.providerSource === "cli") return "--provider flag";
-	if (options.providerSource === "preference") {
-		return `saved local default (${options.providerPreference ?? options.provider})`;
-	}
-	return "auto-detect installed provider";
-};
+import { agentConnectCommand } from "./agent-connect.js";
+import { runAgentSession } from "./agent-session.js";
+import { providerSourceLabel } from "./agent-session-summary.js";
+import type { AgentOptions, AgentSessionRunTelemetry } from "./agent-types.js";
 
 const loginCommandText = (status: ProviderStatus): string =>
 	[status.provider.loginCommand.command, ...status.provider.loginCommand.args].join(" ");
@@ -47,9 +45,21 @@ const guideNoProvider = (statuses: ProviderStatus[]): void => {
 const resolveReadyProvider = async (
 	provider: AgentOptions["provider"],
 ): Promise<ProviderStatus | null> => {
-	let selected = resolveProvider(provider);
-	if (!selected || !selected.installed) {
-		guideNoProvider(getProviderStatuses());
+	if (provider !== "auto" && !providerIds().includes(provider)) {
+		log.error(`Unknown provider. Choose auto, ${providerIds().join(", ")}.`);
+		process.exitCode = 1;
+		return null;
+	}
+	const statuses = getProviderStatuses();
+	let selected = resolveProvider(provider, statuses);
+	if (!selected?.installed) {
+		if (selected) {
+			log.error(
+				`${selected.provider.label} is not installed. Run \`aislop agent providers\` to see available alternatives.`,
+			);
+		} else {
+			guideNoProvider(statuses);
+		}
 		process.exitCode = 1;
 		return null;
 	}
@@ -64,7 +74,7 @@ const resolveReadyProvider = async (
 		log.muted(`${selected.provider.label} is not signed in — connecting…`);
 		await agentConnectCommand(selected.provider.id, { dryRun: false });
 		selected = resolveProvider(selected.provider.id);
-		if (!selected || selected.authenticated === false) {
+		if (!selected?.installed || selected.authenticated === false) {
 			process.exitCode = 1;
 			return null;
 		}
@@ -83,7 +93,7 @@ const renderDryRun = (
 			...renderDisplayRows(
 				[
 					{ label: "Provider", value: selected.provider.label },
-					{ label: "Source", value: providerSourceText(options) },
+					{ label: "Source", value: providerSourceLabel(options) },
 					{ label: "Directory", value: resolvedDir },
 					{ label: "Mode", value: options.inPlace ? "current worktree" : "isolated git worktree" },
 					...(options.background ? [{ label: "Run", value: "background session" }] : []),
@@ -116,16 +126,25 @@ export const agentCommand = async (
 ): Promise<AgentSessionRunTelemetry | Record<string, unknown> | null> => {
 	const started = performance.now();
 	const resolvedDir = path.resolve(directory);
-	let root: string;
+	let git: Awaited<ReturnType<typeof readGitState>>;
 	try {
-		root = (await readAgentRoot(resolvedDir)).root;
+		git = await readGitState(resolvedDir);
 	} catch (error) {
 		log.error(error instanceof Error ? error.message : String(error));
 		process.exitCode = 1;
-		return { agent_result: "no_git_root", errorKind: errorKindFromException(error) };
+		return {
+			agent_result: "no_git_root",
+			failed_stage: "git_root",
+			errorKind: errorKindFromException(error),
+		};
+	}
+	if (!options.inPlace && !git.head) {
+		log.error(MISSING_AGENT_COMMIT);
+		process.exitCode = 1;
+		return { agent_result: "failed", failed_stage: "worktree", errorKind: "config_invalid" };
 	}
 	const providerChoice = resolveAgentProviderSelection({
-		root,
+		root: git.root,
 		requested: options.provider,
 		explicit: options.providerSource === "cli",
 	});
@@ -152,7 +171,13 @@ export const agentCommand = async (
 		log.muted(`Using saved provider preference: ${providerChoice.selection}.`);
 	}
 	const selected = await resolveReadyProvider(resolvedOptions.provider);
-	if (!selected) return { agent_result: "provider_unavailable", errorKind: "provider_unavailable" };
+	if (!selected)
+		return {
+			agent_result: "provider_unavailable",
+			provider_source: resolvedOptions.providerSource,
+			failed_stage: "provider_setup",
+			errorKind: "provider_unavailable",
+		};
 	if (resolvedOptions.dryRun) {
 		renderDryRun(selected, resolvedDir, resolvedOptions);
 		return { agent_result: "dry_run", ...providerTelemetry(selected, resolvedOptions) };
@@ -169,6 +194,7 @@ export const agentCommand = async (
 			process.exitCode = 1;
 			return {
 				agent_result: "failed",
+				failed_stage: "background_launch",
 				errorKind: errorKindFromException(error),
 				...providerTelemetry(selected, resolvedOptions),
 			};

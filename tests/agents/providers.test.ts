@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	type AgentProvider,
-	type ProviderStatus,
 	PROVIDERS,
+	type ProviderStatus,
 	resolveProvider,
 } from "../../src/agents/providers.js";
 
@@ -30,6 +30,7 @@ describe("agent providers", () => {
 			"-p",
 			"--output-format",
 			"stream-json",
+			"--verbose",
 			"--max-turns",
 			"3",
 			"repair",
