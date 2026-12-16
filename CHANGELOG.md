@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.24.3 (2026-12-16)
+
+- Reduce false positives for framework-provided globals and imports while keeping checks for misspelled names and undeclared packages.
+- Pin Biome to 2.6.10 so fresh installs use the same formatter as the development lockfile.
+
 ## 0.24.2 (2026-12-14)
 
 - Fix Claude Code startup in streaming mode and show clearer Git and provider setup guidance.

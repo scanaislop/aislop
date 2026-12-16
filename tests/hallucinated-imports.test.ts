@@ -1861,3 +1861,51 @@ describe("detectHallucinatedImports — guards", () => {
 		expect(diagnostics[0].message).toContain("made-up-js");
 	});
 });
+
+it("resolves Shopware host imports only in the correct extension tree", async () => {
+	writePkgJson();
+	const admin = "plugin/src/Resources/app/administration/src/main.ts";
+	const shop = "plugin/src/Resources/app/storefront/src/main.js";
+	writeFile(
+		admin,
+		[
+			"src/core/service",
+			"vue",
+			"vue-router",
+			"vue-i18n",
+			"axios",
+			"axois",
+			"vue/unknown",
+			"srcx/core",
+		]
+			.map((name) => `import "${name}";`)
+			.join("\n"),
+	);
+	writeFile(
+		shop,
+		'import "src/plugin-system/plugin.class";\nimport "axios";\nimport "src/../bad";',
+	);
+	writeFile("src/administration/src/main.js", 'import "src/core";\nimport "vue";');
+	const issues = await detectHallucinatedImports(buildContext());
+	const lines = (file: string) => issues.filter((d) => d.filePath === file).map((d) => d.line);
+	expect(lines(admin)).toEqual([5, 6, 7, 8]);
+	expect(lines(shop)).toEqual([2, 3]);
+	expect(lines("src/administration/src/main.js")).toEqual([1, 2]);
+});
+
+it("limits Shopware virtual modules to recognised administration imports", async () => {
+	writePkgJson();
+	writeFile(
+		"Resources/app/administration/src/service.js",
+		[
+			'import "shopware:utils";',
+			'import "shopware:data";',
+			'import "shopware:utlis";',
+			'import "src//broken";',
+			'import "src/./bad";',
+		].join("\n"),
+	);
+	writeFile("Resources/app/storefront/src/service.js", 'import "shopware:utils";');
+	const issues = await detectHallucinatedImports(buildContext());
+	expect(issues.map((d) => d.line).sort()).toEqual([1, 3, 4, 5]);
+});

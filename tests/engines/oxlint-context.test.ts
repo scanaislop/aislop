@@ -49,6 +49,34 @@ describe("runOxlint project context", () => {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	});
 
+	it("keeps typos, wrong-host names and unrelated files visible", async () => {
+		const admin = "src/Resources/app/administration/src/main.ts";
+		const shop = "src/Resources/app/storefront/src/main.js";
+		const bundle = "src/Resources/public/administration/assets/bundle.js";
+		writeFile(
+			admin,
+			"Shopware.Component.register(); Shopwar.Component.register(); PluginManager.register();",
+		);
+		writeFile(
+			shop,
+			"PluginManager.register(); class Cart extends PluginBaseClass {} Shopware.foo();",
+		);
+		writeFile(bundle, "Shopware.boot(); missingGlobal();");
+		writeFile("ordinary.js", "Shopware.boot(); PluginManager.register();");
+		const diagnostics = await runOxlint(context({ languages: ["typescript", "javascript"] }));
+		const names = (file: string) =>
+			diagnostics
+				.filter(
+					(d) => d.rule === "eslint/no-undef" && d.filePath.replaceAll("\\", "/").endsWith(file),
+				)
+				.map((d) => d.message.split("'")[1])
+				.sort();
+		expect(names(admin)).toEqual(["PluginManager", "Shopwar"]);
+		expect(names(shop)).toEqual(["Shopware"]);
+		expect(names(bundle)).toEqual(["missingGlobal"]);
+		expect(names("ordinary.js")).toEqual(["PluginManager", "Shopware"]);
+	});
+
 	it("honours global directive comments", async () => {
 		const file = writeFile(
 			"src/page.js",

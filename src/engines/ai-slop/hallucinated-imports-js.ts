@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { maskStringsAndComments } from "../../utils/source-masker.js";
+import { isShopwareImport } from "../shopware.js";
 import { readJson } from "./hallucinated-imports-manifest.js";
 import type { AliasMatcher } from "./js-import-aliases.js";
 
@@ -207,6 +208,7 @@ export const checkJsImport = (
 	if (spec.length === 0) return null;
 	if (isJsRelativeOrAbsolute(spec)) return null;
 	if (isJsBuiltin(spec)) return null;
+	if (isShopwareImport(spec, filePath, rootDirectory)) return null;
 	if (isJsVirtualModule(spec, jsDeps, declaredModuleMatchers, filePath, rootDirectory)) return null;
 	if (tsAliasMatchers.some((m) => m(spec, filePath))) return null;
 	const pkg = packageNameFromImport(spec);
