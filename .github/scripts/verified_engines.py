@@ -10,6 +10,7 @@ import sys
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 PLATFORMS = {
@@ -20,17 +21,23 @@ PLATFORMS = {
 WORKFLOW = ".github/workflows/python-engine.yml"
 
 
+@lru_cache(maxsize=1)
+def api_flags():
+    help_text = subprocess.check_output(["gh", "api", "--help"], timeout=15)
+    return (
+        ["--allow-escape-sequences"] if b"--allow-escape-sequences" in help_text else []
+    )
+
+
 def fetch(path):
     endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
-    for attempt in range(3):
+    command = ["gh", "api", endpoint, *api_flags()]
+    for delay in (1, 2):
         try:
-            return subprocess.check_output(
-                ["gh", "api", endpoint, "--allow-escape-sequences"], timeout=300
-            )
+            return subprocess.check_output(command, timeout=300)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            if attempt == 2:
-                raise
-            time.sleep(2**attempt)
+            time.sleep(delay)
+    return subprocess.check_output(command, timeout=300)
 
 
 def api(path):
@@ -89,7 +96,7 @@ def checkout_for_upload(log, artifact):
     if not checkout or not digest:
         return None
     if artifact.get("digest") != "sha256:" + digest[1]:
-        raise ValueError(f"Cannot verify checkout or upload for {artifact['name']}")
+        return None
     return checkout[1]
 
 

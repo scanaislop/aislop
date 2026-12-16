@@ -50,8 +50,40 @@ class PromotionTests(unittest.TestCase):
         with patch.object(engines, "fetch", return_value=log.encode()):
             self.assertEqual(engines.evidence(([dict(id=1)], artifact)), sha)
             artifact["digest"] = "sha256:" + "c" * 64
-            with self.assertRaises(ValueError):
-                engines.evidence(([dict(id=1)], artifact))
+            self.assertIsNone(engines.evidence(([dict(id=1)], artifact)))
+        updated = log.replace(digest, "c" * 64)
+        with patch.object(
+            engines, "fetch", side_effect=[log.encode(), updated.encode()]
+        ):
+            self.assertEqual(
+                engines.evidence(([dict(id=1), dict(id=2)], artifact)), sha
+            )
+
+    def test_gh_api_compatibility(self):
+        self.addCleanup(engines.api_flags.cache_clear)
+        for help_text, flags in [
+            (b"gh api", []),
+            (b"--allow-escape-sequences", ["--allow-escape-sequences"]),
+        ]:
+            engines.api_flags.cache_clear()
+            with patch.object(
+                engines.subprocess, "check_output", return_value=help_text
+            ):
+                self.assertEqual(engines.api_flags(), flags)
+
+    def test_final_download_error_propagates(self):
+        failure = engines.subprocess.CalledProcessError(1, "gh")
+        with (
+            patch.dict(engines.os.environ, GITHUB_REPOSITORY="owner/repo"),
+            patch.object(engines, "api_flags", return_value=[]),
+            patch.object(engines.time, "sleep"),
+            patch.object(
+                engines.subprocess, "check_output", side_effect=failure
+            ) as get,
+        ):
+            with self.assertRaises(engines.subprocess.CalledProcessError):
+                engines.fetch("test")
+            self.assertEqual(get.call_count, 3)
 
     def test_partial_rerun_uses_earlier_successes_and_skips_failed_jobs(self):
         initial = dict(name="linux", conclusion="success", run_attempt=1)
