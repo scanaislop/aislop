@@ -1,0 +1,67 @@
+import hashlib
+import io
+import unittest
+import zipfile
+from unittest.mock import patch
+
+import verified_engines as engines
+
+
+class PromotionTests(unittest.TestCase):
+    def test_requires_same_repository_successful_promotion(self):
+        run = dict(event="pull_request", conclusion="success", path=engines.WORKFLOW,
+                   head_branch="develop", head_repository={"full_name": "owner/repo"},
+                   head_sha="commit", head_commit={"tree_id": "tree"})
+        self.assertTrue(engines.trusted(run, "owner/repo", "commit", "tree"))
+        for change in (dict(event="push"), dict(conclusion="failure"), dict(path="other"),
+                       dict(head_branch="other"), dict(head_repository={"full_name": "fork"}),
+                       dict(head_sha="other"), dict(head_commit={"tree_id": "other"})):
+            with self.subTest(change=change):
+                self.assertFalse(engines.trusted({**run, **change}, "owner/repo", "commit", "tree"))
+
+    def test_requires_one_current_archive_per_platform(self):
+        items = [dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS]
+        self.assertTrue(engines.complete(items))
+        self.assertFalse(engines.complete(items[:-1]))
+        self.assertFalse(engines.complete(items[:-1] + items[:1]))
+        items[0]["expired"] = True
+        self.assertFalse(engines.complete(items))
+
+    def test_binds_upload_to_job(self):
+        sha, digest = "a" * 40, "b" * 64
+        log = f"Z   ref: {sha}\r\nZ SHA256 digest of uploaded artifact is {digest}\r\n"
+        artifact = dict(name="linux-x64", digest="sha256:" + digest)
+        with patch.object(engines, "fetch", return_value=log.encode()):
+            self.assertEqual(engines.evidence((dict(id=1), artifact)), sha)
+            artifact["digest"] = "sha256:" + "c" * 64
+            with self.assertRaises(ValueError):
+                engines.evidence((dict(id=1), artifact))
+
+    def test_checks_digest_and_exact_file_before_extraction(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("aislop-python", b"engine")
+        data = buffer.getvalue()
+        digest = hashlib.sha256(data).hexdigest()
+        self.assertEqual(engines.verify_archive(data, "darwin-arm64", digest)[1], b"engine")
+        with self.assertRaises(ValueError):
+            engines.verify_archive(data + b"changed", "darwin-arm64", digest)
+        with self.assertRaises(ValueError):
+            engines.verify_archive(data, "win32-x64", digest)
+        with zipfile.ZipFile(buffer, "a") as archive:
+            archive.writestr("../other", b"unexpected")
+        data = buffer.getvalue()
+        with self.assertRaises(ValueError):
+            engines.verify_archive(data, "linux-x64", hashlib.sha256(data).hexdigest())
+
+    def test_checkout_must_match_release_tree_and_parents(self):
+        items = [dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS]
+        jobs = [dict(name=f"Pack, install, scan and fix ({p})", conclusion="success")
+                for p in engines.PLATFORMS]
+        release = dict(tree={"sha": "tree"}, parents=[{"sha": "base"}, {"sha": "head"}])
+        for tested in (dict(tree={"sha": "other"}), dict(tree=release["tree"], parents=[]), release):
+            with patch.object(engines, "api", side_effect=[{"artifacts": items}, {"jobs": jobs}, tested]), \
+                    patch.object(engines, "evidence", return_value="merge"), \
+                    patch.object(engines, "download") as download:
+                self.assertEqual(engines.recover(1, release), tested == release)
+                self.assertEqual(download.call_count, 6 if tested == release else 0)
