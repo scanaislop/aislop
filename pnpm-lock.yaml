@@ -29,7 +29,7 @@ importers:
   .:
     dependencies:
       '@biomejs/biome':
-        specifier: ^2.6.10
+        specifier: 2.6.10
         version: 2.6.10
       '@clack/prompts':
         specifier: ^1.9.0
