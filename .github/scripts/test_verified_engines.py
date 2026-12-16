@@ -9,18 +9,34 @@ import verified_engines as engines
 
 class PromotionTests(unittest.TestCase):
     def test_requires_same_repository_successful_promotion(self):
-        run = dict(event="pull_request", conclusion="success", path=engines.WORKFLOW,
-                   head_branch="develop", head_repository={"full_name": "owner/repo"},
-                   head_sha="commit", head_commit={"tree_id": "tree"})
+        run = dict(
+            event="pull_request",
+            conclusion="success",
+            path=engines.WORKFLOW,
+            head_branch="develop",
+            head_repository={"full_name": "owner/repo"},
+            head_sha="commit",
+            head_commit={"tree_id": "tree"},
+        )
         self.assertTrue(engines.trusted(run, "owner/repo", "commit", "tree"))
-        for change in (dict(event="push"), dict(conclusion="failure"), dict(path="other"),
-                       dict(head_branch="other"), dict(head_repository={"full_name": "fork"}),
-                       dict(head_sha="other"), dict(head_commit={"tree_id": "other"})):
+        for change in (
+            dict(event="push"),
+            dict(conclusion="failure"),
+            dict(path="other"),
+            dict(head_branch="other"),
+            dict(head_repository={"full_name": "fork"}),
+            dict(head_sha="other"),
+            dict(head_commit={"tree_id": "other"}),
+        ):
             with self.subTest(change=change):
-                self.assertFalse(engines.trusted({**run, **change}, "owner/repo", "commit", "tree"))
+                self.assertFalse(
+                    engines.trusted({**run, **change}, "owner/repo", "commit", "tree")
+                )
 
     def test_requires_one_current_archive_per_platform(self):
-        items = [dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS]
+        items = [
+            dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS
+        ]
         self.assertTrue(engines.complete(items))
         self.assertFalse(engines.complete(items[:-1]))
         self.assertFalse(engines.complete(items[:-1] + items[:1]))
@@ -32,10 +48,33 @@ class PromotionTests(unittest.TestCase):
         log = f"Z   ref: {sha}\r\nZ SHA256 digest of uploaded artifact is {digest}\r\n"
         artifact = dict(name="linux-x64", digest="sha256:" + digest)
         with patch.object(engines, "fetch", return_value=log.encode()):
-            self.assertEqual(engines.evidence((dict(id=1), artifact)), sha)
+            self.assertEqual(engines.evidence(([dict(id=1)], artifact)), sha)
             artifact["digest"] = "sha256:" + "c" * 64
             with self.assertRaises(ValueError):
-                engines.evidence((dict(id=1), artifact))
+                engines.evidence(([dict(id=1)], artifact))
+
+    def test_partial_rerun_uses_earlier_successes_and_skips_failed_jobs(self):
+        initial = dict(name="linux", conclusion="success", run_attempt=1)
+        failed = dict(name="mac", conclusion="cancelled", run_attempt=1)
+        retry = dict(name="mac", conclusion="success", run_attempt=2)
+        pages = [{"jobs": [initial] + [failed] * 99}, {"jobs": [retry]}]
+        with patch.object(engines, "api", side_effect=pages) as api:
+            self.assertEqual(
+                engines.successful_jobs("run"), {"linux": [initial], "mac": [retry]}
+            )
+            self.assertIn("filter=all", api.call_args_list[0].args[0])
+            self.assertIn("page=2", api.call_args_list[1].args[0])
+
+    def test_missing_jobs_or_logs_fall_back(self):
+        items = [
+            dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS
+        ]
+        with patch.object(
+            engines, "api", side_effect=[{"artifacts": items}, {"jobs": []}]
+        ):
+            self.assertFalse(engines.recover(1, {}))
+        with patch.object(engines, "fetch", return_value=b"no upload"):
+            self.assertIsNone(engines.evidence(([dict(id=1)], items[0])))
 
     def test_checks_digest_and_exact_file_before_extraction(self):
         buffer = io.BytesIO()
@@ -43,7 +82,9 @@ class PromotionTests(unittest.TestCase):
             archive.writestr("aislop-python", b"engine")
         data = buffer.getvalue()
         digest = hashlib.sha256(data).hexdigest()
-        self.assertEqual(engines.verify_archive(data, "darwin-arm64", digest)[1], b"engine")
+        self.assertEqual(
+            engines.verify_archive(data, "darwin-arm64", digest)[1], b"engine"
+        )
         with self.assertRaises(ValueError):
             engines.verify_archive(data + b"changed", "darwin-arm64", digest)
         with self.assertRaises(ValueError):
@@ -55,13 +96,31 @@ class PromotionTests(unittest.TestCase):
             engines.verify_archive(data, "linux-x64", hashlib.sha256(data).hexdigest())
 
     def test_checkout_must_match_release_tree_and_parents(self):
-        items = [dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS]
-        jobs = [dict(name=f"Pack, install, scan and fix ({p})", conclusion="success")
-                for p in engines.PLATFORMS]
+        items = [
+            dict(name=p, expired=False, size_in_bytes=1) for p in engines.PLATFORMS
+        ]
+        jobs = [
+            dict(
+                name=f"Pack, install, scan and fix ({p})",
+                conclusion="success",
+                run_attempt=1,
+            )
+            for p in engines.PLATFORMS
+        ]
         release = dict(tree={"sha": "tree"}, parents=[{"sha": "base"}, {"sha": "head"}])
-        for tested in (dict(tree={"sha": "other"}), dict(tree=release["tree"], parents=[]), release):
-            with patch.object(engines, "api", side_effect=[{"artifacts": items}, {"jobs": jobs}, tested]), \
-                    patch.object(engines, "evidence", return_value="merge"), \
-                    patch.object(engines, "download") as download:
+        for tested in (
+            dict(tree={"sha": "other"}),
+            dict(tree=release["tree"], parents=[]),
+            release,
+        ):
+            with (
+                patch.object(
+                    engines,
+                    "api",
+                    side_effect=[{"artifacts": items}, {"jobs": jobs}, tested],
+                ),
+                patch.object(engines, "evidence", return_value="merge"),
+                patch.object(engines, "download") as download,
+            ):
                 self.assertEqual(engines.recover(1, release), tested == release)
                 self.assertEqual(download.call_count, 6 if tested == release else 0)
