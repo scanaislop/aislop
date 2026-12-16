@@ -168,8 +168,56 @@ def find_promotion(sha):
     return False
 
 
+PIPELINE_FILES = {
+    ".github/scripts/verified_engines.py",
+    ".github/scripts/test_verified_engines.py",
+    ".github/workflows/release.yml",
+    "tests/package-release-security.test.ts",
+    WORKFLOW,
+}
+
+
+def native_steps(source):
+    marker = "\n  build-and-test:\n"
+    if source.count(marker) != 1:
+        raise ValueError("Expected one native build job")
+    job = source.split(marker)[1]
+    return job.removeprefix(
+        "    needs: verify\n    if: needs.verify.outputs.reused != 'true'\n"
+    )
+
+
+def pipeline_baseline():
+    """Only PR validation may compare workflow-only changes to a released package."""
+    version = json.loads(Path("package.json").read_text())["version"]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        return None
+    ref = f"refs/tags/v{version}"
+    tag = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"],
+        capture_output=True,
+        text=True,
+    )
+    if tag.returncode:
+        return None
+    sha = tag.stdout.strip()
+    diff = subprocess.check_output(
+        ["git", "diff", "--no-renames", "--name-only", "-z", sha, "HEAD"], text=True
+    )
+    if not set(diff.rstrip("\0").split("\0")).issubset(PIPELINE_FILES):
+        return None
+    previous = subprocess.check_output(["git", "show", f"{sha}:{WORKFLOW}"], text=True)
+    current = Path(WORKFLOW).read_text()
+    if native_steps(previous) != native_steps(current):
+        return None
+    return sha
+
+
 if __name__ == "__main__":
-    reused = find_promotion(sys.argv[1])
+    release = sys.argv[1]
+    if not release and os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        release = pipeline_baseline()
+    reused = bool(release and find_promotion(release))
     if not reused:
         print("No matching complete promotion. Building native engines.")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

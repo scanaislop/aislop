@@ -124,3 +124,38 @@ class PromotionTests(unittest.TestCase):
             ):
                 self.assertEqual(engines.recover(1, release), tested == release)
                 self.assertEqual(download.call_count, 6 if tested == release else 0)
+
+    def test_pipeline_only_reuse_requires_unchanged_package_and_native_steps(self):
+        native = "\n  build-and-test:\n    runs-on: macos-15\n"
+        tag = engines.subprocess.CompletedProcess([], 0, stdout="abc")
+        for path in (
+            "src/cli.ts",
+            "pnpm-lock.yaml",
+            "packaging/python/engine.patch",
+            "tools/python/LICENSE",
+            "package.json",
+            "scripts/install-tools.mjs",
+        ):
+            with (
+                self.subTest(path=path),
+                patch.object(engines.subprocess, "run", return_value=tag),
+                patch.object(
+                    engines.subprocess, "check_output", return_value=path + "\0"
+                ),
+            ):
+                self.assertIsNone(engines.pipeline_baseline())
+        for job in (native, native.replace("macos-15", "other")):
+            with (
+                patch.object(engines.subprocess, "run", return_value=tag),
+                patch.object(
+                    engines.subprocess,
+                    "check_output",
+                    side_effect=[engines.WORKFLOW + "\0", native],
+                ),
+                patch.object(
+                    engines.Path, "read_text", side_effect=['{"version":"1.2.3"}', job]
+                ),
+            ):
+                self.assertEqual(
+                    engines.pipeline_baseline(), "abc" if job == native else None
+                )
