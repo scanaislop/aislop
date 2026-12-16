@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [develop, main]
     paths:
+      - '.github/scripts/*engines.py'
       - '.github/workflows/python-engine.yml'
       - '.github/workflows/release.yml'
       - 'packaging/python/**'
@@ -13,6 +14,9 @@ on:
       - 'pnpm-lock.yaml'
   workflow_dispatch:
   workflow_call:
+    outputs:
+      reused:
+        value: ${{ jobs.verify.outputs.reused }}
     inputs:
       ref:
         required: true
@@ -22,7 +26,66 @@ permissions:
   contents: read
 
 jobs:
+  verify:
+    name: Verify engine provenance
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.recover.outputs.reused }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_verified_engines.py'
+      - name: Recover tested engines for the resolved release
+        id: recover
+        if: inputs.ref != '' || github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.ref }}
+        run: python3 .github/scripts/verified_engines.py "$RELEASE_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.recover.outputs.reused == 'true'
+        with:
+          name: verified-engines
+          path: verified/
+          if-no-files-found: error
+
+  verify-package:
+    if: github.event_name == 'pull_request' && needs.verify.outputs.reused == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-engines
+          path: tools/python
+      - name: Verify all six engines in the package and exercise the Linux install
+        env:
+          AISLOP_NO_TELEMETRY: '1'
+          AISLOP_NO_UPDATE_NOTIFIER: '1'
+        run: |
+          chmod +x tools/python/{darwin,linux}-{arm64,x64}/aislop-python
+          pnpm install --frozen-lockfile
+          pnpm build
+          npm pack --dry-run --json | jq -e '[.[]]' | node packaging/python/verify-package.mjs
+          archive=$(npm pack --silent)
+          npm install --prefix "$RUNNER_TEMP/installed" --ignore-scripts --no-audit --no-fund "./$archive"
+          python3 packaging/python/test-installed.py "$RUNNER_TEMP/installed/node_modules/aislop/dist/cli.js"
+
   build-and-test:
+    needs: verify
+    if: needs.verify.outputs.reused != 'true'
     name: Pack, install, scan and fix (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     strategy:
