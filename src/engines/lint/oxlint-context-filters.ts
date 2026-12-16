@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { maskComments, maskStringsAndComments } from "../../utils/source-masker.js";
+import { isShopwareGlobal } from "../shopware.js";
 
 const AMBIENT_GLOBAL_DEPS = ["unplugin-icons", "@types/bun", "bun-types"] as const;
 type AmbientSource = (typeof AMBIENT_GLOBAL_DEPS)[number];
@@ -130,6 +131,7 @@ export const isRuntimeGlobalFalsePositive = (
 	const ident = extractNoUndefIdentifier(message);
 	if (!ident) return false;
 	const normalized = relativeFilePath.split(path.sep).join("/");
+	if (isShopwareGlobal(ident, normalized, rootDir)) return true;
 	if (ident === "Deno" && SUPABASE_FUNCTION_PATH_RE.test(normalized)) return true;
 	if (ident === "chrome" && isChromeExtensionFile(rootDir, relativeFilePath)) return true;
 	return false;
