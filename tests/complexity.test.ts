@@ -295,6 +295,23 @@ describe("analyzeFunctions: braces inside strings/comments don't skew length", (
 		const blocky = analyzeFunctions(content, ".ts").find((f) => f.name === "blocky");
 		expect(blocky?.lineCount).toBe(4);
 	});
+
+	it("ends a component that renders JSX from a callback at its own closing brace", () => {
+		const content = [
+			"function List({ items }) {",
+			"  return <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>;",
+			"}",
+			"function Empty() {",
+			"  return <>{null}</>;",
+			"}",
+			"function after() {",
+			"  return 2;",
+			"}",
+		].join("\n");
+		const fns = analyzeFunctions(content, ".jsx");
+		expect(fns.find((f) => f.name === "List")?.lineCount).toBe(3);
+		expect(fns.find((f) => f.name === "Empty")?.lineCount).toBe(3);
+	});
 });
 
 describe("analyzeFunctions: Rust braces inside strings/comments don't skew length", () => {

@@ -151,6 +151,10 @@ const REGEX_PRECEDING_KEYWORDS = new Set([
 ]);
 
 const regexAllowedAt = (content: string, slashIndex: number): boolean => {
+	// `</` is a JSX closing tag or fragment (`</div>`, `</>`), never `<` followed by a
+	// regex in real code. Reading it as a regex blanks up to the next `/` on the line,
+	// which can swallow `}` characters and unbalance every brace after it.
+	if (content[slashIndex - 1] === "<") return false;
 	let p = slashIndex - 1;
 	while (
 		p >= 0 &&
