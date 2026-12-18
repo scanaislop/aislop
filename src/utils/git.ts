@@ -20,7 +20,7 @@ export const getChangedFiles = (cwd: string, base?: string): string[] => {
 	const baseRef = base ?? "HEAD";
 	const diff = spawnSync(
 		"git",
-		["diff", "--no-color", "--relative", "--name-only", "-z", "--diff-filter=ACMR", baseRef, "--"],
+		["diff", "--no-color", "--relative", "--name-only", "-z", "--diff-filter=ACMRT", baseRef, "--"],
 		{
 			cwd,
 			encoding: "utf-8",
@@ -37,7 +37,7 @@ export const getChangedFiles = (cwd: string, base?: string): string[] => {
 export const getStagedFiles = (cwd: string): string[] => {
 	const result = spawnSync(
 		"git",
-		["diff", "--no-color", "--relative", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
+		["diff", "--no-color", "--relative", "--cached", "--name-only", "-z", "--diff-filter=ACMRT"],
 		{
 			cwd,
 			encoding: "utf-8",
@@ -74,7 +74,7 @@ export const getChangedLineMap = (cwd: string, base?: string): Map<string, Chang
 	const baseRef = base ?? "HEAD";
 	const diff = spawnSync(
 		"git",
-		["diff", "--no-color", "--no-ext-diff", "--relative", "-U0", "--diff-filter=ACMR", baseRef],
+		["diff", "--no-color", "--no-ext-diff", "--relative", "-U0", "--diff-filter=ACMRT", baseRef],
 		{
 			cwd,
 			encoding: "utf-8",

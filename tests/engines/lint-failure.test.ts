@@ -44,7 +44,7 @@ it("retains Go findings when oxlint cannot return a report", async () => {
 		failed: true,
 		skipped: false,
 		skipReason: expect.stringContaining("oxlint"),
-		diagnostics: [{ rule: "go/vet" }],
+		diagnostics: [{ rule: "go/vet", filePath: "main.go" }],
 	});
 });
 

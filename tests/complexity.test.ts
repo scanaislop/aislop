@@ -1367,3 +1367,31 @@ describe("checkComplexity: size messages", () => {
 		expect(finding?.message).toBe("Function too long (limit: 80, flagged above 88 lines)");
 	});
 });
+
+describe("function boundaries in component and template code", () => {
+	it.each([".tsx", ".jsx"])("keeps callback JSX closing tags visible in %s", (ext) => {
+		const code = [
+			"function Playground({ opts }) {",
+			"  return (<div>{opts.map((p) => <b>{p}</b>)}</div>);",
+			"}",
+			"function Filler() {",
+			...Array(200).fill("  work();"),
+			"}",
+		].join("\n");
+		const [first, second] = analyzeFunctions(code, ext);
+		expect(first?.lineCount).toBe(3);
+		expect(second?.lineCount).toBe(202);
+	});
+
+	it("ignores unbalanced template delimiters in Rust strings", () => {
+		const text = [
+			"fn check(s: &str) -> bool {",
+			'  s.contains("{{") || s.contains("{%")',
+			"}",
+			"fn next() {",
+			"  call();",
+			"}",
+		];
+		expect(analyzeFunctions(text.join("\n"), ".rs")[0]?.lineCount).toBe(3);
+	});
+});

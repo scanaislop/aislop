@@ -9,6 +9,7 @@ export interface ScanOptions {
 	sarif?: boolean;
 	share?: boolean;
 	jvmSecurity?: boolean;
+	strictCoverage?: boolean;
 	showHeader?: boolean;
 	printBrand?: boolean;
 	exclude?: string[];

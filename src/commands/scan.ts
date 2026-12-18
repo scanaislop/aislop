@@ -17,6 +17,7 @@ import { deriveScanCoverage } from "./scan-file-scope.js";
 import { isMachineOutput, resolveScanScopeMode, type ScanOptions } from "./scan-options.js";
 import { writeHumanOutput, writeMachineOutput } from "./scan-output.js";
 import { type PreparedScan, prepareScan, runScanEngines } from "./scan-pipeline.js";
+import { auditScanScope } from "./strict-coverage.js";
 import { scanTargetError } from "./scan-validation.js";
 
 export { buildScanRender } from "./scan-render.js";
@@ -168,12 +169,25 @@ const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options
 		config.scoring.maxPerRule,
 	);
 	const failedEngines = results.filter((result) => result.failed).map((result) => result.engine);
-	const scanCoverage = deriveScanCoverage(projectInfo.coverage, scoreFileCount, failedEngines);
+	const scope = options.strictCoverage
+		? auditScanScope(prepared, config.include, !options.changes && !options.staged)
+		: undefined;
+	const scanCoverage = {
+		...deriveScanCoverage(projectInfo.coverage, scoreFileCount, failedEngines),
+		...(scope ? { scope } : {}),
+		...(scope?.incomplete ? { scoreable: false } : {}),
+	};
+	if (scope?.incomplete && machineOutput) {
+		process.stderr.write(
+			"Strict coverage failed. Inspect coverage.scope in CI JSON and run aislop scan --explain-scope.\n",
+		);
+	}
 	const scoreable = scanCoverage.scoreable;
 	const hasErrors = allDiagnostics.some((d) => d.severity === "error");
 	const missingTools = collectMissingTools(results);
 	const exitCode = computeScanExitCode({
 		engineFailed: failedEngines.length > 0,
+		coverageIncomplete: scope?.incomplete,
 		hasErrors,
 		scoreable,
 		score: scoreResult.score,

@@ -3,14 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { isGeneratedArtifactFile } from "../src/utils/generated-files.js";
 import {
 	enumerateProjectFiles,
 	enumerateProjectFilesFromDisk,
 } from "../src/utils/project-file-list.js";
-import {
-	listProjectFiles,
-	listProjectFilesFromDisk,
-} from "../src/utils/source-file-selection.js";
+import { listProjectFiles, listProjectFilesFromDisk } from "../src/utils/source-file-selection.js";
 
 const writeFile = (rootDirectory: string, relativePath: string): void => {
 	const filePath = path.join(rootDirectory, relativePath);
@@ -73,4 +71,12 @@ describe("project file enumeration", () => {
 			fs.rmSync(outsideDirectory, { recursive: true, force: true });
 		}
 	});
+});
+
+it("recognizes hashed administration bundles without hiding hand-written source", () => {
+	const assets = "plugin/src/Resources/public/administration/assets";
+	expect(isGeneratedArtifactFile(`${assets}/admin-y354h4RS.js`)).toBe(true);
+	expect(isGeneratedArtifactFile(`${assets}/admin-8aCxp_S4.css`)).toBe(true);
+	expect(isGeneratedArtifactFile(`${assets}/admin-settings.js`)).toBe(false);
+	expect(isGeneratedArtifactFile("src/assets/admin-y354h4RS.js")).toBe(false);
 });

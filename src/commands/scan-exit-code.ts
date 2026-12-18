@@ -2,6 +2,7 @@
 export const computeScanExitCode = (opts: {
 	hasErrors: boolean;
 	engineFailed?: boolean;
+	coverageIncomplete?: boolean;
 	scoreable: boolean;
 	score: number;
 	failBelow: number;
@@ -11,6 +12,7 @@ export const computeScanExitCode = (opts: {
 }): number => {
 	const findingsFail = opts.newFindings === undefined ? opts.hasErrors : opts.newFindings > 0;
 	return opts.engineFailed ||
+		opts.coverageIncomplete ||
 		findingsFail ||
 		(opts.scoreable && opts.score < opts.failBelow) ||
 		(opts.failOnMissingTools === true && opts.missingTools === true)

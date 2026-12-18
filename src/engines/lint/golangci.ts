@@ -1,4 +1,4 @@
-import { relativePosix } from "../../utils/paths.js";
+import { projectRelativePosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
 import { resolveToolBinary } from "../../utils/tooling.js";
 import type { Diagnostic, EngineContext } from "../types.js";
@@ -29,7 +29,7 @@ export const runGolangciLint = async (context: EngineContext): Promise<Diagnosti
 	const parsed = parseLintReport("golangci-lint", result) as { Issues?: GolangciIssue[] | null };
 	if (!Object.hasOwn(parsed, "Issues")) throw new Error("golangci-lint report is missing Issues");
 	return (parsed.Issues ?? []).map((issue) => ({
-		filePath: relativePosix(context.rootDirectory, issue.Pos.Filename),
+		filePath: projectRelativePosix(context.rootDirectory, issue.Pos.Filename),
 		engine: "lint" as const,
 		rule: `go/${issue.FromLinter}`,
 		severity: "warning" as const,

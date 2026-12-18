@@ -281,6 +281,7 @@ const CI_OPTIONS: [flag: string, description: string][] = [
 	["--changes", "only gate files changed vs --base (or HEAD)"],
 	["--staged", "only gate staged files"],
 	["--base <ref>", "diff base for --changes, e.g. origin/main (default HEAD)"],
+	["--strict-coverage", "fail on unsupported, generated or excluded source in the Git scope"],
 	["--human", "render the human-friendly scan design instead of JSON"],
 	["--sarif", "output SARIF 2.1.0 (for GitHub code scanning)"],
 	["--format <format>", "output format: json or sarif"],
@@ -293,6 +294,7 @@ ciProgram.action(async (directory = ".", _flags, command) => {
 		staged?: boolean;
 		base?: string;
 		human?: boolean;
+		strictCoverage?: boolean;
 		ruff?: RuffMode;
 		jvmSecurity?: boolean;
 		include?: string[];
@@ -311,6 +313,7 @@ ciProgram.action(async (directory = ".", _flags, command) => {
 		staged: Boolean(flags.staged),
 		base: flags.base,
 		human: Boolean(flags.human),
+		strictCoverage: Boolean(flags.strictCoverage),
 		jvmSecurity: Boolean(flags.jvmSecurity),
 		sarif: Boolean(flags.sarif) || flags.format === "sarif",
 	});
