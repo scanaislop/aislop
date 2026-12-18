@@ -18,6 +18,10 @@ inputs:
     description: Output format — "json" (default, CI-friendly) or "human".
     required: false
     default: "json"
+  strict-coverage:
+    description: Fail on gaps in Git source coverage (requires aislop 0.25.0 or newer).
+    required: false
+    default: "false"
   version:
     description: npm aislop CLI version to run, for example "0.18.0" or "latest". When empty, a release tag ref such as @v0.18.1, or a commit SHA ref, runs the matching CLI version, and any other ref such as @v1 runs the latest release.
     required: false
@@ -34,6 +38,7 @@ runs:
     - name: Run aislop ci
       shell: bash
       env:
+        AISLOP_STRICT_COVERAGE: ${{ inputs.strict-coverage }}
         AISLOP_FORMAT: ${{ inputs.format }}
         AISLOP_VERSION_INPUT: ${{ inputs.version }}
         AISLOP_ACTION_REF: ${{ github.action_ref }}
@@ -45,6 +50,9 @@ runs:
         fi
 
         args=("ci" "$scan_dir")
+        if [ "$AISLOP_STRICT_COVERAGE" = "true" ]; then
+          args+=("--strict-coverage")
+        fi
         if [ "$AISLOP_FORMAT" = "human" ]; then
           args+=("--human")
         fi

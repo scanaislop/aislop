@@ -94,6 +94,7 @@ const CI_FLAGS = [
 	"--changes",
 	"--staged",
 	"--base <ref>",
+	"--strict-coverage",
 	"--human",
 	"--sarif",
 	"--format <format>",
