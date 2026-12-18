@@ -122,7 +122,7 @@ const fallbackMatcher = (
 		templates.some((template) => {
 			const candidate = path.resolve(
 				base,
-				template.replace("*", () => spec),
+				template.replaceAll("*", () => spec),
 			);
 			return ["", ...JS_RESOLUTION_EXTENSIONS].some((suffix) =>
 				safeResolutionEntryExists(candidate + suffix, root),

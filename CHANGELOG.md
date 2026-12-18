@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add `aislop ci --strict-coverage` to fail on unsupported, excluded or generated source in the selected Git scope. Existing CI defaults are unchanged.
 - Keep automatic hooks from scanning the home directory, its ancestors or a filesystem root, including through symlinks.
+- Report Go lint paths relative to the scanned project when scanning from another directory.
 - Preserve synchronous catch blocks that convert thrown errors into rejected promises.
 - Measure JSX callbacks accurately without hiding real long functions or breaking regular expressions after comparisons.
 - Resolve package aliases and Twig class references more accurately and recognise hashed administration bundles.
