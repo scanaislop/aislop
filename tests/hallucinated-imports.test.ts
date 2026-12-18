@@ -1934,3 +1934,17 @@ it("resolves deep package aliases without treating a fallback search path as eve
 	expect(issues.map((d) => d.line).sort()).toEqual([1, 3]);
 	expect(issues.find((d) => d.line === 1)?.filePath).toBe("other/main.ts");
 });
+
+it("resolves wildcard declaration modules but not empty directories", async () => {
+	writePkgJson();
+	writeFile("tsconfig.json", '{"compilerOptions":{"paths":{"*":["./types/*"]}}}');
+	writeFile("types/helper.d.ts", "export type Helper = string;");
+	writeFile("types/tools/index.d.ts", "export type Tool = string;");
+	writeFile("types/other/README.md", "No module here");
+	writeFile(
+		"src/app.ts",
+		'import type { Helper } from "helper";\nimport type { Tool } from "tools";\nimport "other";',
+	);
+	const issues = await detectHallucinatedImports(buildContext());
+	expect(issues.map((issue) => issue.line)).toEqual([3]);
+});

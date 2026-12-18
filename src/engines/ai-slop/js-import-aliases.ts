@@ -16,12 +16,19 @@ const TS_CONFIG_FILES = ["tsconfig.json", "jsconfig.json"];
 const JS_RESOLUTION_EXTENSIONS = [
 	".ts",
 	".tsx",
+	".mts",
+	".cts",
+	".d.ts",
+	".d.mts",
+	".d.cts",
 	".js",
 	".jsx",
 	".mjs",
 	".cjs",
 	".json",
 	"/index.ts",
+	"/index.d.ts",
+	"/package.json",
 	"/index.tsx",
 	"/index.js",
 	"/index.jsx",
@@ -39,7 +46,7 @@ const safeResolutionEntryExists = (candidate: string, rootDirectory: string): bo
 		const lexicalRelative = path.relative(rootDirectory, absolutePath);
 		if (lexicalRelative.startsWith("..") || path.isAbsolute(lexicalRelative)) return false;
 		const stats = fs.lstatSync(absolutePath);
-		if (stats.isSymbolicLink() || (!stats.isFile() && !stats.isDirectory())) return false;
+		if (!stats.isFile()) return false;
 		const realPath = fs.realpathSync(absolutePath);
 		const relative = path.relative(rootDirectory, realPath);
 		return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
