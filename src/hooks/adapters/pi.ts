@@ -65,6 +65,7 @@ export const runPiHook = async (
 	const input = parsePiStdin(raw);
 	const agentCwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
 	const cwd = resolveHookRoot(agentCwd);
+	if (!cwd) return 0;
 	const files = resolveHookFiles(
 		cwd,
 		resolveAgentPaths(agentCwd, input.file_path ? [input.file_path] : []),

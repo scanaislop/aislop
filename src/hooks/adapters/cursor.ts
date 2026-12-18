@@ -90,6 +90,7 @@ export const runCursorHook = async (
 	const input = parseCursorStdin(raw);
 	const agentCwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
 	const cwd = resolveHookRoot(agentCwd);
+	if (!cwd) return 0;
 	const files = resolveHookFiles(cwd, resolveAgentPaths(agentCwd, extractFiles(input)));
 
 	if (files.length === 0) return 0;

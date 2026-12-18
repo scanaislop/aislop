@@ -9,6 +9,7 @@ interface CiOptions {
 	staged?: boolean;
 	base?: string;
 	jvmSecurity?: boolean;
+	strictCoverage?: boolean;
 }
 
 export const ciCommand = async (
@@ -26,6 +27,7 @@ export const ciCommand = async (
 			json: !options.human && !options.sarif,
 			sarif: options.sarif,
 			command: "ci",
+			strictCoverage: options.strictCoverage,
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

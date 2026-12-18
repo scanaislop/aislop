@@ -162,7 +162,10 @@ export const detectHallucinatedImports = async (context: EngineContext): Promise
 		return [];
 	}
 	const tsAliasMatchers = manifest.hasJsManifest
-		? collectTsPathAliases(context.rootDirectory, workspaceDirs)
+		? collectTsPathAliases(context.rootDirectory, [
+				...workspaceDirs,
+				...manifest.jsScopes.map((scope) => scope.directory),
+			])
 		: [];
 
 	const provided = context.config.imports?.provided ?? [];

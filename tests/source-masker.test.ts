@@ -295,6 +295,12 @@ describe("maskStringsAndComments recognises regex literals", () => {
 		expect(out).not.toContain("after");
 	});
 
+	it("recognises a regex immediately after a less-than comparison", () => {
+		const out = maskStringsAndComments("if (x</}/.test(x)) return 1;", ".js");
+		expect(out).not.toContain("}");
+		expect(out).toContain(".test(x)) return 1;");
+	});
+
 	it("keeps braces after a regex balanced (regex braces are not block delimiters)", () => {
 		const src = ["function f() {", "  return /^}\\s*{/.test(x);", "}", "const y = 2;"].join("\n");
 		const out = maskStringsAndComments(src, ".ts").split("\n");

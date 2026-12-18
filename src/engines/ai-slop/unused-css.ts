@@ -24,6 +24,7 @@ const REFERENCE_EXTENSIONS = new Set([
 	".svelte",
 	".html",
 	".htm",
+	".twig",
 	".php",
 	".erb",
 	".rb",
@@ -42,6 +43,7 @@ const UNUSED_CSS_EXTRA_EXTENSIONS = [
 	".svelte",
 	".html",
 	".htm",
+	".twig",
 	".erb",
 	".rb",
 	".md",
@@ -170,6 +172,10 @@ const collectReferenceCorpus = (files: string[]): string => {
 			content = fs.readFileSync(filePath, "utf-8");
 		} catch {
 			continue;
+		}
+
+		if (filePath.toLowerCase().endsWith(".twig")) {
+			content = content.replace(/\{#[\s\S]*?#\}/g, " ");
 		}
 
 		// For stylesheets, drop the selector tokens themselves from the corpus so a

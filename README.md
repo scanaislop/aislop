@@ -347,6 +347,7 @@ Expose aislop as MCP tools for Claude Desktop, Cursor, Codex:
 ```bash
 aislop ci                  # JSON output, exits 1 if score < threshold
 aislop ci --changes --base origin/main  # gate only the files a PR changes
+aislop ci --strict-coverage  # fail on gaps in Git source coverage
 aislop ci --human          # human-friendly CI output
 aislop ci --sarif          # SARIF output for code scanning
 aislop baseline write      # accept current findings; ci then fails only on new ones

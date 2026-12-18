@@ -79,6 +79,15 @@ describe("redundant try/catch", () => {
 		expect(diagnostics.filter((d) => d.rule === "ai-slop/redundant-try-catch")).toHaveLength(1);
 	});
 
+	it("preserves synchronous wrappers that convert throws to promise rejections", async () => {
+		const file = writeFile(
+			"wrapper.ts",
+			"async function build() { return () => { try { return Promise.resolve(load()); } catch (e) { return Promise.reject(e); } }; }",
+		);
+		const findings = await detectDefensivePatterns(makeContext([file]));
+		expect(findings.some((d) => d.rule === "ai-slop/redundant-try-catch")).toBe(false);
+	});
+
 	it("does not flag catch blocks that add useful context", async () => {
 		const filePath = writeFile(
 			"context.ts",

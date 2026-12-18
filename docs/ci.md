@@ -194,3 +194,29 @@ An engine that crashed during the scan also carries `"failed": true`. A `skipped
 ```
 
 An engine skipped only because the scan has no files it applies to has no `missingTools`.
+
+## Check which source files the gate covers
+
+Run `aislop ci --strict-coverage` in a Git checkout to fail when recognised source files
+fall outside the scan. A single supported file can otherwise hide an unsupported part
+of a mixed-language project. The default gate stays unchanged.
+
+With the GitHub Action, use a checkout step before running the gate:
+
+```yaml
+- uses: scanaislop/aislop@v0.25.0
+  with:
+    strict-coverage: "true"
+```
+
+- The JSON field `coverage.scope` groups selected, unsupported, excluded and
+  generated files by extension. When `incomplete` is true, CI withholds the score and fails even with a baseline.
+- The full audit includes tracked files under pruned directories. Exclusions
+  still prevent scanning, but the audit reports them as gaps. Use `--include src`
+  to declare the tree you intend to cover. Use `aislop scan --explain-scope` for examples.
+- With `--changes --base origin/main` or `--staged`, only that Git selection is
+  audited. A documentation-only diff can pass. A full audit with no selected
+  source fails. Project-level score counts remain separate from this scope.
+- Counts cover known source extensions and generated markers. They do not prove
+  that every engine analysed every file. Check `coverage.failedEngines` and
+  use `ci.failOnMissingTools` for required external tools.

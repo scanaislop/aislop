@@ -5,7 +5,16 @@ import {
 	listProjectFiles,
 } from "./source-file-selection.js";
 
+export interface ScopeAudit {
+	selected: Record<string, number>;
+	unsupported: Record<string, number>;
+	excluded: Record<string, number>;
+	generated: Record<string, number>;
+	incomplete: boolean;
+}
+
 export interface Coverage {
+	readonly scope?: ScopeAudit;
 	readonly dominantUnsupported: string | null;
 	readonly scoreable: boolean;
 	readonly failedEngines?: string[];
@@ -19,7 +28,7 @@ interface CoverageSelection {
 	readonly projectFiles?: string[];
 }
 
-const UNSUPPORTED_CODE_EXTENSIONS: Readonly<Record<string, string>> = {
+export const UNSUPPORTED_CODE_EXTENSIONS: Readonly<Record<string, string>> = {
 	".swift": "Swift",
 	".kt": "Kotlin",
 	".kts": "Kotlin",
