@@ -118,7 +118,7 @@ const fallbackMatcher = (
 	const templates = targets.filter(
 		(target): target is string =>
 			typeof target === "string" &&
-			target.includes("*") &&
+			target.trim().length > 0 &&
 			target.indexOf("*") === target.lastIndexOf("*") &&
 			!target.split(/[\\/]/).includes("node_modules") &&
 			isRootBoundedTarget(path.resolve(base, target.replaceAll("*", "__aislop__")), root),

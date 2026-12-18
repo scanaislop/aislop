@@ -1948,3 +1948,12 @@ it("resolves wildcard declaration modules but not empty directories", async () =
 	const issues = await detectHallucinatedImports(buildContext());
 	expect(issues.map((issue) => issue.line)).toEqual([3]);
 });
+
+it("requires fixed catch-all declaration targets to exist", async () => {
+	writePkgJson();
+	writeFile("tsconfig.json", '{"compilerOptions":{"paths":{"*":["./types/fallback.d.ts"]}}}');
+	writeFile("src/app.ts", 'import type { Helper } from "custom-helper";');
+	expect(await detectHallucinatedImports(buildContext())).toHaveLength(1);
+	writeFile("types/fallback.d.ts", "export type Helper = string;");
+	expect(await detectHallucinatedImports(buildContext())).toHaveLength(0);
+});
