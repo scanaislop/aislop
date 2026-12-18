@@ -125,6 +125,11 @@ const isPromiseRejectRethrow = (statement: ts.Statement, errorName: string): boo
 	const [arg] = expression.arguments;
 	if (!ts.isIdentifier(arg) || arg.text !== errorName) return false;
 	if (!ts.isPropertyAccessExpression(expression.expression)) return false;
+	// A synchronous caller relies on this catch to convert a throw into a rejected promise.
+	const owner = ts.findAncestor(statement, isFunctionNode);
+	if (!owner || !ts.getModifiers(owner)?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) {
+		return false;
+	}
 	const target = expression.expression;
 	return (
 		ts.isIdentifier(target.expression) &&

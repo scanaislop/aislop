@@ -176,3 +176,13 @@ it("keeps original selector lines and sees classes emitted by Ruby filters", asy
 		{ line: 5, message: expect.stringContaining(".dead") },
 	]);
 });
+
+it("recognizes Twig template references without counting comments or unrelated selectors", async () => {
+	writeFile("src/styles.scss", ".cartpanel {}\n.unusedwidget {}\n.retiredlink {}\n");
+	writeFile(
+		"src/Resources/views/widget.html.twig",
+		'<div class="cartpanel">{{ title }}</div>\n{# <a class="retiredlink"></a> #}',
+	);
+	const findings = unused(await detectUnusedCss(buildContext()));
+	expect(findings.map((d) => d.line)).toEqual([2, 3]);
+});

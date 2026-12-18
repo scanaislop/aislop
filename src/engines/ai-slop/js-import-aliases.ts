@@ -7,7 +7,7 @@ import {
 } from "../../utils/project-path-safety.js";
 import { readJsoncFile } from "../../utils/read-jsonc.js";
 import { type AliasMatcher, buildAliasMatcher, isFileInScope } from "./js-alias-matcher.js";
-import { collectPackageJsonImportMatchers, collectPackageRootDirs } from "./js-package-imports.js";
+import { collectPackageJsonImportMatchers } from "./js-package-imports.js";
 import { collectViteAliasesFromConfig, VITE_ALIAS_FILES } from "./js-vite-aliases.js";
 
 export type { AliasMatcher } from "./js-alias-matcher.js";
@@ -102,6 +102,34 @@ type TsConfigOption = {
 	readonly value: unknown;
 };
 
+const fallbackMatcher = (
+	targets: unknown[],
+	base: string,
+	scope: string,
+	root: string,
+): AliasMatcher => {
+	const templates = targets.filter(
+		(target): target is string =>
+			typeof target === "string" &&
+			target.includes("*") &&
+			target.indexOf("*") === target.lastIndexOf("*") &&
+			!target.split(/[\\/]/).includes("node_modules") &&
+			isRootBoundedTarget(path.resolve(base, target.replaceAll("*", "__aislop__")), root),
+	);
+	return (spec, file) =>
+		isFileInScope(file, scope) &&
+		!spec.split("/").includes("..") &&
+		templates.some((template) => {
+			const candidate = path.resolve(
+				base,
+				template.replace("*", () => spec),
+			);
+			return ["", ...JS_RESOLUTION_EXTENSIONS].some((suffix) =>
+				safeResolutionEntryExists(candidate + suffix, root),
+			);
+		});
+};
+
 const collectAliasMatchersFromConfig = (
 	configPath: string,
 	matchers: AliasMatcher[],
@@ -152,7 +180,12 @@ const collectAliasMatchersFromConfig = (
 						),
 				)
 			) {
-				matchers.push(buildAliasMatcher(key, configScope));
+				// A catch-all search path alone does not prove that a package exists.
+				matchers.push(
+					key === "*"
+						? fallbackMatcher(value, pathsBaseDirectory, configScope, rootDirectory)
+						: buildAliasMatcher(key, configScope),
+				);
 			}
 		}
 	}
@@ -177,7 +210,10 @@ export const collectTsPathAliases = (rootDir: string, workspaceDirs: string[]): 
 	} catch {
 		return matchers;
 	}
-	const dirs = collectPackageRootDirs(rootDirectory, workspaceDirs);
+	const dirs = new Set([
+		rootDirectory,
+		...workspaceDirs.map((dir) => path.resolve(rootDirectory, path.relative(rootDir, dir))),
+	]);
 	for (const dir of dirs) {
 		for (const fname of TS_CONFIG_FILES) {
 			collectAliasMatchersFromConfig(path.join(dir, fname), matchers, visited, rootDirectory);

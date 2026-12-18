@@ -11,6 +11,7 @@ const AUTO_GENERATED_PATTERNS = [
 ];
 
 const GENERATED_ARTIFACT_FILE_PATTERNS = [
+	/(?:^|\/)Resources\/public\/administration\/assets\/[^/]+-(?=[\w-]{0,7}[A-Z0-9_])[\w-]{8}\.(?:js|css)$/,
 	/\.min\.(?:js|css|mjs|cjs)$/i,
 	/\.bundle\.(?:js|css|mjs|cjs)$/i,
 	/(?:^|\/)\.pnp(?:\.loader)?\.[mc]?js$/i,

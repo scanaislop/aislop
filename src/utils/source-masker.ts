@@ -160,6 +160,14 @@ const regexAllowedAt = (content: string, slashIndex: number): boolean => {
 	}
 	if (p < 0) return true;
 	const ch = content[p];
+	// A JSX closing tag can otherwise consume everything up to the next closing slash.
+	if (
+		ch === "<" &&
+		p === slashIndex - 1 &&
+		/^\/(?:>|[A-Za-z_$][\w.$:-]*\s*>)/.test(content.slice(slashIndex))
+	) {
+		return false;
+	}
 	if (ch === ")" || ch === "]" || ch === "}" || ch === '"' || ch === "'" || ch === "`") {
 		return false;
 	}
