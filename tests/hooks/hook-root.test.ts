@@ -88,6 +88,18 @@ describe("resolveHookRoot", () => {
 		expect(resolveHookRoot(path.parse(tmp).root)).toBeNull();
 	});
 
+	it("ignores configured ancestors of home, even through directory links", () => {
+		const home = mkdir("users", "me");
+		vi.spyOn(os, "homedir").mockReturnValue(home);
+		write("users/.aislop/config.yml", "");
+		write("users/me/.aislop/config.yml", "");
+		const alias = path.join(tmp, "alias");
+		fs.symlinkSync(home, alias, "junction");
+		expect(resolveHookRoot(alias)).toBeNull();
+		expect(resolveHookRoot(path.dirname(home))).toBeNull();
+		expect(resolveHookRoot(mkdir("users", "sibling"))).toBe(path.join(tmp, "users", "sibling"));
+	});
+
 	it("finds no project when the home directory itself is a repository", () => {
 		const home = mkdir("users", "me");
 		vi.spyOn(os, "homedir").mockReturnValue(home);

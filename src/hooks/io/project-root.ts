@@ -42,17 +42,25 @@ const containsHome = (dir: string, home: string): boolean => {
 export const resolveHookRoot = (cwd: string): string | null => {
 	const start = path.resolve(cwd);
 	const gitRoot = findGitRoot(start);
-	const home = path.resolve(os.homedir());
-	let current = start;
-	while (true) {
-		if (!isSamePath(current, home) && hasProjectConfig(current)) return current;
-		if (gitRoot ? current === gitRoot : isSamePath(current, home)) break;
-		const parent = path.dirname(current);
-		if (parent === current) break;
-		current = parent;
+	// Keep the agent's path spelling for scoped scans, but check physical roots before accepting config.
+	try {
+		const home = fs.realpathSync.native(os.homedir());
+		const unsafe = (dir: string): boolean => {
+			const physical = fs.realpathSync.native(dir);
+			return containsHome(physical, home) || path.dirname(physical) === physical;
+		};
+		let current = start;
+		while (!unsafe(current)) {
+			if (hasProjectConfig(current)) return current;
+			if (gitRoot && isSamePath(current, gitRoot)) break;
+			current = path.dirname(current);
+		}
+		const root = gitRoot ?? start;
+		return unsafe(root) ? null : root;
+	} catch {
+		// An unresolved directory cannot be proven safe to scan.
+		return null;
 	}
-	const root = gitRoot ?? start;
-	return containsHome(root, home) || path.dirname(root) === root ? null : root;
 };
 
 // Agents may report edited paths relative to their own shell directory, not the project root.
