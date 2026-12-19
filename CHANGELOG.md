@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.25.1 (2026-12-19)
+
+- Skip Rust linting when Clippy is missing and report the missing tool without starting Cargo.
+- Retry rate-limited Maven Central downloads through a mirror while enforcing the pinned SHA-256 checksum.
+- Update Biome to 2.6.11 and oxlint to 1.98.0.
+
 ## 0.25.0 (2026-12-18)
 
 - Add `aislop ci --strict-coverage` to fail on unsupported, excluded or generated source in the selected Git scope. Existing CI defaults are unchanged.

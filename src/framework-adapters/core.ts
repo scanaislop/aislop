@@ -2,14 +2,7 @@ import { spawn } from "node:child_process";
 import process from "node:process";
 
 export type AislopFramework =
-	| "astro"
-	| "expo"
-	| "nuxt"
-	| "sveltekit"
-	| "vite"
-	| "tanstack-start"
-	| "redwoodsdk"
-	| "t3";
+	"astro" | "expo" | "nuxt" | "sveltekit" | "vite" | "tanstack-start" | "redwoodsdk" | "t3";
 
 type AislopAdapterCommand = "ci" | "scan";
 

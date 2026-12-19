@@ -1,14 +1,20 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { formatEngine } from "../../src/engines/format/index.js";
+import { runGenericLinter } from "../../src/engines/lint/generic.js";
 import { lintEngine } from "../../src/engines/lint/index.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import type { Language } from "../../src/utils/discover.js";
 
-const ctx = (languages: Language[], installedTools: Record<string, boolean> = {}): EngineContext => ({
+vi.mock("../../src/engines/lint/generic.js", () => ({ runGenericLinter: vi.fn() }));
+
+const ctx = (
+	languages: Language[],
+	installedTools: Record<string, boolean> = {},
+): EngineContext => ({
 	rootDirectory: fs.mkdtempSync(path.join(os.tmpdir(), "aislop-missing-tools-")),
 	languages,
 	frameworks: [],
@@ -22,6 +28,10 @@ const ctx = (languages: Language[], installedTools: Record<string, boolean> = {}
 });
 
 describe("format/lint engines report missing tools", () => {
+	beforeEach(() => {
+		vi.mocked(runGenericLinter).mockReset();
+	});
+
 	it("names ruff when a Python-only scan skips format and lint", async () => {
 		const format = await formatEngine.run(ctx(["python"]));
 		const lint = await lintEngine.run(ctx(["python"]));
@@ -45,7 +55,21 @@ describe("format/lint engines report missing tools", () => {
 
 	it("reports clippy for Rust when cargo is installed without it", async () => {
 		const lint = await lintEngine.run(ctx(["rust"], { cargo: true }));
-		expect(lint.missingTools).toEqual(["clippy"]);
+		expect(runGenericLinter).not.toHaveBeenCalled();
+		expect(lint).toMatchObject({
+			skipped: true,
+			missingTools: ["clippy"],
+			skipReason: "missing tools: clippy",
+		});
+	});
+
+	it("runs Rust lint when both Cargo and Clippy are available", async () => {
+		const context = ctx(["rust"], { cargo: true, "clippy-driver": true });
+		vi.mocked(runGenericLinter).mockResolvedValueOnce([]);
+		const lint = await lintEngine.run(context);
+		expect(runGenericLinter).toHaveBeenCalledWith(context, "rust");
+		expect(lint.skipped).toBe(false);
+		expect(lint.missingTools).toBeUndefined();
 	});
 
 	it("reports cargo for Rust formatting when only rustfmt is installed", async () => {

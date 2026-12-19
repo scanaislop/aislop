@@ -6,16 +6,7 @@ import { maskSimple } from "./source-masker-simple.js";
 import { consumeQuotedString } from "./string-literals.js";
 
 type LangFamily =
-	| "js"
-	| "py"
-	| "rb"
-	| "php"
-	| "csharp"
-	| "java"
-	| "scala"
-	| "cstyle"
-	| "rust"
-	| "none";
+	"js" | "py" | "rb" | "php" | "csharp" | "java" | "scala" | "cstyle" | "rust" | "none";
 
 const JS_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const PY_EXTS = new Set([".py"]);

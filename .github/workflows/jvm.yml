@@ -25,6 +25,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: maven
+          cache-dependency-path: tests/fixtures/jvm/compiler-pom.xml
       - run: pnpm install --frozen-lockfile
       - run: node scripts/install-tools.mjs --jvm-security
       - name: Resolve pinned Scala compiler and formatter fixtures
