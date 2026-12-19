@@ -150,8 +150,7 @@ export const readUvWorkspaceDefinition = (rootDir: string): UvWorkspaceDefinitio
 };
 
 type UvWorkspaceMemberAdmission =
-	| { kind: "member"; name: string }
-	| { kind: "unmanaged" | "missing" | "invalid" };
+	{ kind: "member"; name: string } | { kind: "unmanaged" | "missing" | "invalid" };
 
 export const classifyUvWorkspaceMember = (directory: string): UvWorkspaceMemberAdmission => {
 	const pyprojectPath = path.join(directory, "pyproject.toml");

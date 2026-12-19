@@ -12,15 +12,7 @@ import { rulesCommand } from "./rules.js";
 import { scanCommand } from "./scan.js";
 
 type Action =
-	| "scan"
-	| "fix"
-	| "agent"
-	| "hook-install"
-	| "hook-status"
-	| "init"
-	| "doctor"
-	| "rules"
-	| "quit";
+	"scan" | "fix" | "agent" | "hook-install" | "hook-status" | "init" | "doctor" | "rules" | "quit";
 
 export const INTERACTIVE_OPTIONS = [
 	{ value: "scan" as const, label: "Scan", hint: "Score this project and show findings" },

@@ -20,9 +20,7 @@ export interface Baseline {
 }
 
 export type BaselineLoad =
-	| { kind: "ok"; baseline: Baseline }
-	| { kind: "missing" }
-	| { kind: "invalid"; reason: string };
+	{ kind: "ok"; baseline: Baseline } | { kind: "missing" } | { kind: "invalid"; reason: string };
 
 const compareEntries = (a: BaselineEntry, b: BaselineEntry): number =>
 	a.file.localeCompare(b.file) ||

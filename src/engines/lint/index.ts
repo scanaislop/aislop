@@ -137,7 +137,7 @@ export const lintEngine: Engine = {
 			promises.push(runGolangciLint(context));
 		}
 
-		if (languages.includes("rust") && installedTools.cargo) {
+		if (languages.includes("rust") && installedTools.cargo && installedTools["clippy-driver"]) {
 			promises.push(runGenericLinter(context, "rust"));
 		}
 

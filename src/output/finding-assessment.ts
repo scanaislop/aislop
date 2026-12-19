@@ -2,10 +2,7 @@ import type { Diagnostic } from "../engines/types.js";
 import { type RuleScoreImpact, scoreImpactForRule } from "../scoring/rule-impact.js";
 
 type FindingKind =
-	| "confirmed-defect"
-	| "conservative-security"
-	| "style-policy"
-	| "ai-slop-indicator";
+	"confirmed-defect" | "conservative-security" | "style-policy" | "ai-slop-indicator";
 
 type FindingConfidence = "high" | "medium" | "low";
 
