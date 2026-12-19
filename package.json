@@ -120,7 +120,7 @@
 		"expo-doctor": "^1.21.9"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"@types/picomatch": "^4.0.3",
 		"@types/react": "^19.3.4",
 		"ink-testing-library": "^4.0.0",
