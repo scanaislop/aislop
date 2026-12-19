@@ -549,6 +549,7 @@ aislop participates in [NVIDIA Inception](https://www.nvidia.com/en-us/startups/
 
 <!-- CONTRIBUTORS-START -->
 - [@daveslutzkin](https://github.com/daveslutzkin)
+- [@ForeverInLaw](https://github.com/ForeverInLaw)
 - [@gtheys](https://github.com/gtheys)
 - [@heavykenny](https://github.com/heavykenny)
 - [@mtschoen](https://github.com/mtschoen)
