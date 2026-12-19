@@ -1,4 +1,10 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installJavaTools } from "../scripts/install-java-tools.mjs";
+import { findsecbugs } from "../scripts/java-security-tools.json";
 import { downloadFile } from "../scripts/tool-downloads.mjs";
 
 const url = "https://example.invalid/tool.zip";
@@ -15,6 +21,46 @@ describe("tool download retries", () => {
 		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
+
+	it.each(["verified", "tampered"])(
+		"checks the %s mirror artifact after Maven Central rate limiting",
+		async (body) => {
+			vi.useRealTimers();
+			const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-mirror-"));
+			const sha256 = createHash("sha256").update("verified").digest("hex");
+			const jar = path.join(
+				root,
+				"tools",
+				"java",
+				`findsecbugs-${findsecbugs.version}`,
+				findsecbugs.entry,
+			);
+			fetchTool
+				.mockResolvedValueOnce(
+					new Response(null, { status: 429, headers: { "Retry-After": "120" } }),
+				)
+				.mockResolvedValueOnce(new Response(body));
+			try {
+				const install = installJavaTools(root, { findsecbugs: { ...findsecbugs, sha256 } });
+				if (body === "verified") {
+					await install;
+					expect(fs.readFileSync(jar, "utf8")).toBe(body);
+				} else {
+					await expect(install).rejects.toThrow("SHA-256 mismatch");
+					expect(fs.existsSync(jar)).toBe(false);
+				}
+				expect(fetchTool.mock.calls.map(([url]) => url)).toEqual([
+					findsecbugs.url,
+					findsecbugs.url.replace(
+						"repo.maven.apache.org",
+						"maven-central.storage-download.googleapis.com",
+					),
+				]);
+			} finally {
+				fs.rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
 
 	it.each(["5", new Date("2030-01-01T00:00:05Z").toUTCString()])(
 		"respects Retry-After %s before retrying",
