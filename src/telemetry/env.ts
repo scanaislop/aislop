@@ -1,14 +1,5 @@
 type InstallChannel =
-	| "npm"
-	| "pnpm"
-	| "yarn"
-	| "bun"
-	| "npx"
-	| "homebrew"
-	| "pip"
-	| "pipx"
-	| "direct"
-	| "unknown";
+	"npm" | "pnpm" | "yarn" | "bun" | "npx" | "homebrew" | "pip" | "pipx" | "direct" | "unknown";
 
 const ALLOWED_OVERRIDE = new Set<InstallChannel>([
 	"npm",

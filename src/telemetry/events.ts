@@ -32,11 +32,7 @@ export type CommandName =
 	| "baseline_prune";
 
 export type ErrorKind =
-	| "config_invalid"
-	| "engine_crash"
-	| "provider_unavailable"
-	| "timeout"
-	| "unknown";
+	"config_invalid" | "engine_crash" | "provider_unavailable" | "timeout" | "unknown";
 
 interface CommandStartedInput {
 	command: CommandName;

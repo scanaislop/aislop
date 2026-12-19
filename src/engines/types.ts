@@ -4,12 +4,7 @@ import type { Framework, Language } from "../utils/discover.js";
 export type Severity = "error" | "warning" | "info";
 
 export type EngineName =
-	| "format"
-	| "lint"
-	| "code-quality"
-	| "ai-slop"
-	| "architecture"
-	| "security";
+	"format" | "lint" | "code-quality" | "ai-slop" | "architecture" | "security";
 
 export type ChangeContext = "changed-line" | "existing-file-context" | "unknown";
 
