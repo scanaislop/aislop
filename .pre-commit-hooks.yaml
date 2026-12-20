@@ -1,8 +1,8 @@
 - id: aislop
   name: aislop
   description: Catch AI slop in staged files before they are committed.
-  entry: aislop scan --staged
-  language: node
+  entry: npx --yes --package=aislop@0.25.1 -- aislop scan --staged
+  language: system
   pass_filenames: false
   require_serial: true
   stages: [pre-commit]

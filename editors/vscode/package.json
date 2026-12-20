@@ -1,7 +1,7 @@
 {
   "name": "aislop-vscode",
   "displayName": "aislop",
-  "description": "Surface aislop code-quality findings as diagnostics in VS Code by shelling out to your installed aislop CLI.",
+  "description": "See code quality findings, unused imports and the latest aislop score in VS Code. Uses your installed CLI.",
   "version": "0.1.0",
   "publisher": "scanaislop",
   "license": "MIT",
@@ -47,5 +47,26 @@
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
     "typescript": "^5.4.0"
+  },
+  "keywords": [
+    "linter",
+    "code quality",
+    "ai code review",
+    "static analysis",
+    "unused imports"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/scanaislop/aislop.git",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://docs.scanaislop.com/integrations/vscode",
+  "bugs": {
+    "url": "https://github.com/scanaislop/aislop/issues"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
   }
 }

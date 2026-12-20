@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { accessSync, constants } from "node:fs";
-import { delimiter, isAbsolute, join } from "node:path";
+import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as vscode from "vscode";
+import { windowsEntry } from "./launcher";
 
 interface AislopDiagnostic {
 	filePath: string;
@@ -64,7 +65,7 @@ const candidateNames = (command: string): string[] => {
 	const extensions = (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
 		.split(";")
 		.filter(Boolean);
-	return [command, ...extensions.map((extension) => `${command}${extension.toLowerCase()}`)];
+	return extensions.map((extension) => `${command}${extension.toLowerCase()}`);
 };
 
 const canExecute = (filePath: string): boolean => {
@@ -112,11 +113,27 @@ const getCliPath = (): string => {
 const isMissingBinary = (error: NodeJS.ErrnoException): boolean =>
 	error.code === "ENOENT" || /not found|not recognized/i.test(error.message);
 
+const scanArgs = (target: string, cwd: string): string[] => {
+	const args = ["scan", ".", "--json"];
+	const file = relative(cwd, target).split(sep).join("/");
+	if (/^[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*$/.test(file)) args.push("--include", file);
+	return args;
+};
+
 const runScan = (target: string, cwd: string): Promise<ScanOutcome> =>
 	new Promise((resolve, reject) => {
+		let executable = getCliPath();
+		const args = scanArgs(target, cwd);
+		if (process.platform === "win32" && /\.(cmd|bat)$/i.test(executable)) {
+			const entry = windowsEntry(executable, canExecute);
+			const node = resolveCliPath("node.exe");
+			if (!entry || !node) throw new AislopNotInstalledError("Missing Node.js or aislop");
+			args.unshift(entry);
+			executable = node;
+		}
 		execFile(
-			getCliPath(),
-			["scan", target, "--json"],
+			executable,
+			args,
 			{ cwd, maxBuffer: 16 * 1024 * 1024 },
 			(error, stdout, stderr) => {
 				if (error && isMissingBinary(error as NodeJS.ErrnoException)) {
@@ -129,6 +146,10 @@ const runScan = (target: string, cwd: string): Promise<ScanOutcome> =>
 				}
 				try {
 					const envelope = JSON.parse(stdout) as AislopEnvelope;
+					if (!Array.isArray(envelope.diagnostics)) {
+						reject(new Error(stderr.trim() || "No diagnostics returned by aislop"));
+						return;
+					}
 					resolve({ envelope, stderr });
 				} catch {
 					reject(new Error("Failed to parse aislop JSON output"));
@@ -150,10 +171,14 @@ const toDiagnostic = (finding: AislopDiagnostic): vscode.Diagnostic => {
 const publishDiagnostics = (
 	collection: vscode.DiagnosticCollection,
 	envelope: AislopEnvelope,
+	cwd: string,
 	scopedFile?: vscode.Uri,
 ): void => {
 	if (scopedFile) {
-		collection.set(scopedFile, envelope.diagnostics.map(toDiagnostic));
+		const matches = envelope.diagnostics.filter(
+			(finding) => resolve(cwd, finding.filePath) === scopedFile.fsPath,
+		);
+		collection.set(scopedFile, matches.map(toDiagnostic));
 		return;
 	}
 	collection.clear();
@@ -164,7 +189,7 @@ const publishDiagnostics = (
 		byFile.set(finding.filePath, existing);
 	}
 	for (const [filePath, diagnostics] of byFile) {
-		collection.set(vscode.Uri.file(filePath), diagnostics);
+		collection.set(vscode.Uri.file(resolve(cwd, filePath)), diagnostics);
 	}
 };
 
@@ -204,7 +229,7 @@ const scan = async (
 ): Promise<void> => {
 	try {
 		const { envelope } = await runScan(target, cwd);
-		publishDiagnostics(collection, envelope, scopedFile);
+		publishDiagnostics(collection, envelope, cwd, scopedFile);
 		updateStatusBar(status, envelope);
 	} catch (error) {
 		reportFailure(error, status);
@@ -213,10 +238,7 @@ const scan = async (
 
 const workspaceRoot = (uri?: vscode.Uri): vscode.WorkspaceFolder | undefined => {
 	if (uri) {
-		const folder = vscode.workspace.getWorkspaceFolder(uri);
-		if (folder) {
-			return folder;
-		}
+		return vscode.workspace.getWorkspaceFolder(uri);
 	}
 	return vscode.workspace.workspaceFolders?.[0];
 };
@@ -227,13 +249,13 @@ export const activate = (context: vscode.ExtensionContext): void => {
 	status.command = "aislop.scanWorkspace";
 	context.subscriptions.push(collection, status);
 
-	const scanWorkspace = (): void => {
+	const scanWorkspace = async (): Promise<void> => {
 		const folder = workspaceRoot();
 		if (!folder) {
 			void vscode.window.showInformationMessage("aislop: open a folder to scan.");
 			return;
 		}
-		void scan(folder.uri.fsPath, folder.uri.fsPath, collection, status);
+		await scan(folder.uri.fsPath, folder.uri.fsPath, collection, status);
 	};
 
 	const scanDocument = (document: vscode.TextDocument): void => {
@@ -241,7 +263,8 @@ export const activate = (context: vscode.ExtensionContext): void => {
 			return;
 		}
 		const folder = workspaceRoot(document.uri);
-		const cwd = folder ? folder.uri.fsPath : document.uri.fsPath;
+		if (!folder) return;
+		const cwd = folder.uri.fsPath;
 		void scan(document.uri.fsPath, cwd, collection, status, document.uri);
 	};
 
@@ -254,7 +277,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
 		}),
 	);
 
-	scanWorkspace();
+	void scanWorkspace();
 };
 
 export const deactivate = (): void => {};

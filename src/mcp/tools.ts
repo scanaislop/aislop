@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { findConfigDir, loadConfig, RULES_FILE, resolveConfigFile } from "../config/index.js";
 import { dedupeUnusedImports } from "../engines/import-dedupe.js";
@@ -165,32 +166,13 @@ export const aislopFixInputSchema = z.object({
 		),
 });
 
-interface SpawnOk {
-	exitCode: number;
-	stdout: string;
-	stderr: string;
-}
-
-const runAislopFix = (cwd: string, force: boolean): Promise<SpawnOk> => {
-	const args = ["fix"];
+const runAislopFix = (cwd: string, force: boolean): Promise<number> => {
+	const args = [fileURLToPath(new URL("./cli.js", import.meta.url)), "fix"];
 	if (force) args.push("--force");
-	return new Promise((resolve) => {
-		// spawn() args bypass the shell — no injection surface. We hardcode "latest" anyway.
-		const child = spawn("npx", ["--yes", "aislop@latest", ...args], {
-			cwd,
-			env: { ...process.env, NO_COLOR: "1" },
-		});
-		const stdout: Buffer[] = [];
-		const stderr: Buffer[] = [];
-		child.stdout?.on("data", (b) => stdout.push(b as Buffer));
-		child.stderr?.on("data", (b) => stderr.push(b as Buffer));
-		child.on("close", (code) =>
-			resolve({
-				exitCode: code ?? 0,
-				stdout: Buffer.concat(stdout).toString("utf-8"),
-				stderr: Buffer.concat(stderr).toString("utf-8"),
-			}),
-		);
+	return new Promise((resolve, reject) => {
+		const child = spawn(process.execPath, args, { cwd, stdio: "ignore" });
+		child.once("error", reject);
+		child.once("close", (code) => resolve(code ?? 1));
 	});
 };
 
@@ -204,15 +186,15 @@ export const aislopFixTool = {
 export const handleAislopFix = async (input: z.infer<typeof aislopFixInputSchema>) => {
 	const cwd = resolveCwd(input.path);
 	const before = await runScan(cwd);
-	const fixResult = await runAislopFix(cwd, Boolean(input.force));
+	const exitCode = await runAislopFix(cwd, Boolean(input.force));
 	const after = await runScan(cwd);
 
 	const fixedCount = Math.max(0, before.diagnostics.length - after.diagnostics.length);
 	const summary = summariseDiagnostics(after.diagnostics, after.project.rootDirectory);
 
 	return {
-		ok: fixResult.exitCode === 0,
-		exitCode: fixResult.exitCode,
+		ok: exitCode === 0,
+		exitCode,
 		fixed: fixedCount,
 		scoreBefore: before.score,
 		scoreAfter: after.score,
