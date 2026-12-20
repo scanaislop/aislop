@@ -1,0 +1,5 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"description": "Scan local code for dead imports, duplicate logic and unsafe casts with aislop.",
+	"repository": { "url": "https://github.com/scanaislop/aislop", "source": "github" }
+}

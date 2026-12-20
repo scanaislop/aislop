@@ -1,7 +1,7 @@
 {
 	"name": "aislop",
 	"version": "0.25.1",
-	"description": "Catch the slop AI coding agents leave in your code: narrative comments, swallowed exceptions, as-any casts, dead code, oversized functions. 50+ rules across 12 language targets (TypeScript, JavaScript, Expo / React Native, Python, Go, Rust, Ruby, PHP, Java, Scala, C#, C/C++). Sub-second, deterministic, no LLM at runtime. MIT-licensed.",
+	"description": "Scan AI-generated code for dead imports, swallowed errors and other quality issues. Run locally or in CI and apply safe fixes across supported languages.",
 	"type": "module",
 	"bin": {
 		"aislop": "dist/cli.js",
@@ -44,6 +44,7 @@
 		"dev": "tsdown --watch",
 		"build": "tsdown",
 		"typecheck": "tsc --noEmit",
+		"gen:mcp": "node packaging/mcp/manifest.mjs",
 		"gen:schema": "node --experimental-strip-types scripts/gen-config-schema.mjs",
 		"test": "pnpm build && vitest run",
 		"scan": "pnpm build && node dist/cli.js scan .",
@@ -77,7 +78,13 @@
 		"scala",
 		"csharp",
 		"dotnet",
-		"cpp"
+		"cpp",
+		"ai-code-review",
+		"ai-generated-code",
+		"dead-code",
+		"github-actions",
+		"mcp-server",
+		"pre-commit"
 	],
 	"author": {
 		"name": "Kenny Olawuwo",
@@ -127,5 +134,6 @@
 		"tsdown": "^0.23.10",
 		"vite": "^8.4.4",
 		"vitest": "^5.1.2"
-	}
+	},
+	"mcpName": "io.github.scanaislop/aislop"
 }

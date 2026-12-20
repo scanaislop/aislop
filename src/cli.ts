@@ -322,6 +322,12 @@ ciProgram.action(async (directory = ".", _flags, command) => {
 		process.exitCode = exitCode;
 	}
 });
+program
+	.command("mcp")
+	.description("Start the MCP server over stdio")
+	.action(async () => {
+		await import(new URL("./mcp.js", import.meta.url).href);
+	});
 registerExtraCommands(program);
 
 registerHookCommand(program);
@@ -356,7 +362,7 @@ const main = async () => {
 	}
 	await program.parseAsync();
 	await flushTelemetry();
-	await maybeNotifyUpdate();
+	if (firstArg !== "mcp") await maybeNotifyUpdate();
 };
 
 main().catch((error) => exitOnFatal(error, "main"));

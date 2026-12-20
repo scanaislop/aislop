@@ -40,6 +40,7 @@ const HOME_COMMANDS: HomeCommand[] = [
 		summary: "Run aislop after coding-agent edits",
 		group: "Setup",
 	},
+	{ command: "aislop mcp", summary: "Start the MCP server over stdio", group: "Setup" },
 	{ command: "aislop rules", summary: "Explain every rule and fix mode", group: "Learn" },
 	{ command: "aislop trend", summary: "Show local score history", group: "Learn" },
 	{
@@ -90,6 +91,7 @@ const renderHelpDetails = (): string =>
 		"   aislop badge [options] [directory]",
 		"   aislop trend [options] [directory]",
 		"   aislop trends [options] [directory]",
+		"   aislop mcp",
 		"   aislop hook [command]",
 		"   aislop hook install [agents...]",
 		"   aislop install hooks [agents...]",
