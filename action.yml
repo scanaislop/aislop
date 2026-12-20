@@ -1,5 +1,5 @@
 name: aislop — AI Code Quality Gate
-description: Run the aislop quality gate on AI-assisted code (scan + fail CI below threshold from .aislop/config.yml).
+description: Check AI-generated code for dead imports and swallowed errors, report findings and enforce your quality threshold in CI.
 author: scanaislop
 branding:
   icon: shield

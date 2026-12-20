@@ -33,7 +33,7 @@ brew install scanaislop/tap/aislop   # Homebrew
 pipx install aislop                  # Python
 ```
 
-See [Installation](#installation) for every option.
+[Compare installation options](https://docs.scanaislop.com/installation) · [GitHub Packages](https://github.com/scanaislop/aislop/pkgs/npm/aislop) · [GitHub Marketplace](https://github.com/marketplace/actions/aislop-ai-code-quality-gate) · [PyPI](https://pypi.org/project/aislop/)
 
 ## Language support
 
@@ -92,7 +92,7 @@ bun add -d aislop
 npm install -g aislop
 ```
 
-Also available as [`@scanaislop/aislop`](docs/installation.md) on GitHub Packages.
+For GitHub Packages, [configure the @scanaislop scope](docs/installation.md#github-packages) and install `@scanaislop/aislop`. The command is still `aislop`.
 
 Package installation does not run dependency lifecycle scripts. The package includes the aislop Python engine for macOS, Windows, and glibc Linux on x64 and ARM64. It formats Python and checks unused or unsorted imports, undefined names, unused variables, redefinitions, and repeated dictionary keys. To use your project's pinned Ruff for linting and formatting, set [`lint.ruff: project`](docs/configuration.md#use-a-project-installation-of-ruff). Run `aislop-tools` if you also want golangci-lint and the C# analyzers.
 
@@ -334,7 +334,7 @@ Expose aislop as MCP tools for Claude Desktop, Cursor, Codex:
   "mcpServers": {
     "aislop": {
       "command": "npx",
-      "args": ["-y", "aislop-mcp"]
+      "args": ["-y", "--package=aislop@latest", "--", "aislop-mcp"]
     }
   }
 }
@@ -393,15 +393,19 @@ Run directly on staged files:
 aislop scan --staged
 ```
 
-Or wire it into the [pre-commit](https://pre-commit.com) framework via the bundled hook:
+Or wire it into the [pre-commit](https://pre-commit.com) framework with Node.js 20+ and npm:
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: https://github.com/scanaislop/aislop
-    rev: v1
+  - repo: local
     hooks:
       - id: aislop
+        name: aislop
+        entry: npx --yes --package=aislop@0.25.1 -- aislop scan --staged
+        language: system
+        pass_filenames: false
+        require_serial: true
 ```
 
 ### GitHub Actions
@@ -431,7 +435,7 @@ Prefer the Marketplace Action? `@v1` runs the latest release. From v0.18.1, pinn
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: scanaislop/aislop@v0.20.0
+- uses: scanaislop/aislop@v1
 ```
 
 **GitHub code scanning (SARIF)**: emit a SARIF 2.1.0 report and upload it so findings appear in the Security tab:
