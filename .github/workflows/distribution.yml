@@ -23,7 +23,18 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
+      - run: sh packaging/windows/test-launcher.sh
       - run: sh packaging/windows/build.sh windows-test
+      - name: Check distribution manifests against the archive
+        run: |
+          version=$(node -p 'require("./packaging/container/package.json").dependencies.aislop')
+          file="aislop-$version-win32-x64.zip"
+          url="https://github.com/scanaislop/aislop/releases/download/v$version/$file"
+          sh packaging/windows/scoop.sh "windows-test/$file" "$url" > "$RUNNER_TEMP/scoop.json"
+          sh packaging/windows/winget.sh "windows-test/$file" "$url" > "$RUNNER_TEMP/winget.yaml"
+          hash=$(sha256sum "windows-test/$file" | cut -d' ' -f1)
+          grep -Fi "$hash" "$RUNNER_TEMP/scoop.json"
+          grep -Fi "$hash" "$RUNNER_TEMP/winget.yaml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: windows-smoke
