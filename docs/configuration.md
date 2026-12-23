@@ -45,8 +45,8 @@ ci:
   format: json
   # baseline: .aislop/ci-baseline.json   # fail only on findings not in this file (see docs/ci.md)
 
-telemetry:
-  enabled: true          # set to false to opt out
+# telemetry:
+#   enabled: false       # opt out; when unset, telemetry is on locally and off in CI
 ```
 
 ## Ordered per-file overrides
