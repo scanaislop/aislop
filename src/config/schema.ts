@@ -139,8 +139,10 @@ const CiSchema = z.object({
 	baseline: z.string().min(1).optional(),
 });
 
+// No default: an unset value must stay distinguishable from an explicit opt-in,
+// because only an explicit opt-in keeps telemetry on in CI.
 const TelemetrySchema = z.object({
-	enabled: z.boolean().default(true),
+	enabled: z.boolean().optional(),
 });
 
 export const DEFAULT_CHECK_TIMEOUT_MS = 120_000;
@@ -233,9 +235,7 @@ const AislopConfigSchema = z.object({
 		format: "json" as const,
 		failOnMissingTools: false,
 	})),
-	telemetry: TelemetrySchema.default(() => ({
-		enabled: true,
-	})),
+	telemetry: TelemetrySchema.default(() => ({})),
 	fix: FixSchema.default(() => ({
 		checks: [],
 		checkTimeoutMs: DEFAULT_CHECK_TIMEOUT_MS,

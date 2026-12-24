@@ -66,9 +66,7 @@ export const DEFAULT_CONFIG: AislopConfig = {
 		format: "json",
 		failOnMissingTools: false,
 	},
-	telemetry: {
-		enabled: true,
-	},
+	telemetry: {},
 	fix: {
 		checks: [],
 		checkTimeoutMs: 120_000,

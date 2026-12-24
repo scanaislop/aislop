@@ -29,8 +29,7 @@ export const isTelemetryDisabled = (config?: TelemetryConfig): boolean => {
 	if (env.AISLOP_NO_TELEMETRY === "1" || env.DO_NOT_TRACK === "1") return true;
 	if (config?.enabled === false) return true;
 	if (config?.enabled === true) return false;
-	if (env.CI === "true" || env.CI === "1") return true;
-	return false;
+	return isCiEnv(env);
 };
 
 const isDebug = (): boolean => process.env.AISLOP_TELEMETRY_DEBUG === "1";
