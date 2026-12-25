@@ -99,7 +99,7 @@ export const runClaudeHook = async (
 	if (!release) return 0;
 
 	try {
-		const { diagnostics, score, rootDirectory } = await runScopedScan(cwd, files);
+		const { diagnostics, score, rootDirectory, telemetry } = await runScopedScan(cwd, files);
 		const baseline = readBaseline(cwd);
 		appendSessionFiles(cwd, files);
 		const feedback = buildFeedback(
@@ -113,6 +113,7 @@ export const runClaudeHook = async (
 		);
 		track({
 			event: "hook_scan_completed",
+			config: telemetry,
 			properties: buildHookScanCompletedProps({
 				agent: "claude",
 				score,

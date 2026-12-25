@@ -17,7 +17,7 @@ import { toPosix } from "../utils/paths.js";
 
 const MAX_FINDINGS = 25;
 
-const resolveCwd = (raw: string | undefined): string => {
+export const resolveCwd = (raw: string | undefined): string => {
 	const root = fs.realpathSync(process.cwd());
 	const requested = !raw || raw.trim().length === 0 ? root : path.resolve(root, raw);
 	const resolved = fs.existsSync(requested) ? fs.realpathSync(requested) : requested;
