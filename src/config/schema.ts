@@ -265,6 +265,14 @@ const preNormalizeFixChecks = (raw: Record<string, unknown>): void => {
 	if (typeof record.checks === "string") record.checks = [record.checks];
 };
 
+// A config that fails validation falls back to defaults, but its telemetry choice
+// must survive. If that choice is itself invalid, assume an opt-out.
+const recoverTelemetry = (raw: Record<string, unknown>): AislopConfig["telemetry"] => {
+	if (raw.telemetry === undefined) return defaults.telemetry;
+	const result = TelemetrySchema.safeParse(raw.telemetry);
+	return result.success ? result.data : { enabled: false };
+};
+
 const preMergeWeights = (raw: Record<string, unknown>): void => {
 	const scoring = raw.scoring as Record<string, unknown> | undefined;
 	if (!scoring) return;
@@ -292,6 +300,6 @@ export const parseConfig = (raw: unknown): AislopConfig => {
 			throw new InvalidConfigError("Invalid lint.ruff. Choose packaged or project.");
 		}
 		// If validation fails, return defaults rather than crashing
-		return defaults;
+		return { ...defaults, telemetry: recoverTelemetry(raw as Record<string, unknown>) };
 	}
 };
