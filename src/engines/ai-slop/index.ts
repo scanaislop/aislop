@@ -24,50 +24,56 @@ import { detectTautologicalTests } from "./test-quality.js";
 import { detectUnusedCss } from "./unused-css.js";
 import { detectUnusedImports } from "./unused-imports.js";
 
+const DETECTORS: ((context: EngineContext) => Diagnostic[] | Promise<Diagnostic[]>)[] = [
+	detectTrivialComments,
+	detectSwallowedExceptions,
+	detectDefensivePatterns,
+	detectOverAbstraction,
+	detectDeadPatterns,
+	detectUnusedImports,
+	detectNarrativeComments,
+	detectDuplicateImports,
+	detectDuplicateRequirements,
+	detectHardcodedConfigLiterals,
+	detectHiddenFallbacks,
+	detectPythonPatterns,
+	detectGoPatterns,
+	detectJavaPatterns,
+	detectScalaPatterns,
+	detectRustPatterns,
+	detectHallucinatedImports,
+	detectSilentRecovery,
+	detectMetaComments,
+	detectCSharpPatterns,
+	detectCppPatterns,
+	detectUnusedCss,
+	detectTautologicalTests,
+	detectUnknownDirectives,
+];
+
 export const aiSlopEngine: Engine = {
 	name: "ai-slop",
 
 	async run(context: EngineContext): Promise<EngineResult> {
 		const diagnostics: Diagnostic[] = [];
+		const failures: string[] = [];
 
-		const results = await Promise.allSettled([
-			detectTrivialComments(context),
-			detectSwallowedExceptions(context),
-			detectDefensivePatterns(context),
-			detectOverAbstraction(context),
-			detectDeadPatterns(context),
-			detectUnusedImports(context),
-			detectNarrativeComments(context),
-			detectDuplicateImports(context),
-			detectDuplicateRequirements(context),
-			detectHardcodedConfigLiterals(context),
-			detectHiddenFallbacks(context),
-			detectPythonPatterns(context),
-			detectGoPatterns(context),
-			detectJavaPatterns(context),
-			detectScalaPatterns(context),
-			detectRustPatterns(context),
-			detectHallucinatedImports(context),
-			detectSilentRecovery(context),
-			detectMetaComments(context),
-			detectCSharpPatterns(context),
-			detectCppPatterns(context),
-			detectUnusedCss(context),
-			detectTautologicalTests(context),
-			detectUnknownDirectives(context),
-		]);
-
-		for (const result of results) {
+		const results = await Promise.allSettled(DETECTORS.map(async (detect) => detect(context)));
+		results.forEach((result, index) => {
 			if (result.status === "fulfilled") {
 				diagnostics.push(...result.value);
+				return;
 			}
-		}
+			const reason = result.reason instanceof Error ? result.reason.message : "check failed";
+			failures.push(`${DETECTORS[index].name}: ${reason}`);
+		});
 
 		return {
 			engine: "ai-slop",
 			diagnostics,
 			elapsed: 0,
-			skipped: false,
+			skipped: failures.length === DETECTORS.length,
+			...(failures.length ? { failed: true, skipReason: failures.join(", ") } : {}),
 		};
 	},
 };
