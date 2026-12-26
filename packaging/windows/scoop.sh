@@ -10,6 +10,11 @@ case "$url" in
   *) echo "Expected the matching GitHub release asset" >&2; exit 1 ;;
 esac
 hash=$(shasum -a 256 "$archive")
+read -r expected filename < "$archive.sha256"
+if [ "$expected" != "${hash%% *}" ] || [ "$filename" != "$name" ]; then
+  echo "Archive checksum or filename mismatch" >&2
+  exit 1
+fi
 cat <<JSON
 {
   "version": "$version",

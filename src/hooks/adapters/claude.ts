@@ -27,7 +27,7 @@ interface ClaudeHookOutput {
 	decision?: "block";
 	reason?: string;
 	hookSpecificOutput: {
-		hookEventName: "PostToolUse";
+		hookEventName: "PostToolUse" | "Stop";
 		additionalContext: string;
 	};
 }
@@ -65,12 +65,13 @@ const readStdin = async (): Promise<string> => {
 };
 
 export const renderClaudeOutput = (
+	event: ClaudeHookOutput["hookSpecificOutput"]["hookEventName"],
 	additional: string,
 	block?: { reason: string },
 ): ClaudeHookOutput => {
 	const out: ClaudeHookOutput = {
 		hookSpecificOutput: {
-			hookEventName: "PostToolUse",
+			hookEventName: event,
 			additionalContext: additional,
 		},
 	};
@@ -122,7 +123,7 @@ export const runClaudeHook = async (
 				fileCount: files.length,
 			}),
 		});
-		const envelope = renderClaudeOutput(JSON.stringify(feedback));
+		const envelope = renderClaudeOutput("PostToolUse", JSON.stringify(feedback));
 		write(JSON.stringify(envelope));
 		return 0;
 	} catch {
@@ -166,15 +167,12 @@ export const runClaudeFileChangedHook = async (
 		const changed = input.file_path
 			? path.relative(cwd, input.file_path) || input.file_path
 			: "<unknown>";
-		const additional = JSON.stringify({
-			schema: "aislop.hook.v2",
-			event: "file_changed",
-			file: changed,
-			message: `Watched file changed (${changed}). aislop refreshed the baseline — score: ${result.score}.`,
-			baseline: { score: result.score, fileCount: result.fileCount },
-		});
-		const envelope = renderClaudeOutput(additional);
-		write(JSON.stringify(envelope));
+		// FileChanged accepts no context for the model, only a message for the user.
+		write(
+			JSON.stringify({
+				systemMessage: `aislop refreshed its baseline after ${changed} changed. Score: ${result.score}.`,
+			}),
+		);
 		return 0;
 	} catch {
 		return 0;
@@ -236,7 +234,7 @@ export const runClaudeStopHook = async (
 			clearSessionFiles(cwd);
 			return 0;
 		}
-		const envelope = renderClaudeOutput(JSON.stringify(feedback), {
+		const envelope = renderClaudeOutput("Stop", JSON.stringify(feedback), {
 			reason: `aislop: score dropped from ${baseline.score} to ${score}. Fix the ${feedback.counts.total} finding${feedback.counts.total === 1 ? "" : "s"} before finishing.`,
 		});
 		write(JSON.stringify(envelope));

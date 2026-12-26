@@ -20,7 +20,8 @@ const FORMATTERS: Partial<Record<Language, FormatterConfig>> = {
 			const diagnostics: Diagnostic[] = [];
 			const lines = output.split("\n").filter((l) => l.startsWith("Diff in"));
 			for (const line of lines) {
-				const match = line.match(/Diff in (.+) at line (\d+)/);
+				// Older rustfmt prints "path at line 3:", newer versions print "path:3:".
+				const match = line.match(/^Diff in (.+?)(?: at line |:)(\d+):?\s*$/);
 				if (match) {
 					diagnostics.push({
 						filePath: match[1],

@@ -54,6 +54,8 @@ Precedence (highest wins):
 4. A CI environment (`CI=true`, or a variable set by GitHub Actions, GitLab CI, CircleCI, Travis, Buildkite, Drone, TeamCity or Azure Pipelines) with no explicit config → off.
 5. Default → on.
 
+If the config file cannot be read or parsed, or its `telemetry` section is invalid, telemetry is off. A mistake elsewhere in the file does not change your `telemetry.enabled` setting.
+
 ```bash
 # Environment variable (any of these)
 AISLOP_NO_TELEMETRY=1 aislop scan
