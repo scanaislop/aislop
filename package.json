@@ -104,7 +104,7 @@
 	},
 	"packageManager": "pnpm@10.28.0",
 	"dependencies": {
-		"@biomejs/biome": "2.6.11",
+		"@biomejs/biome": "2.6.12",
 		"@clack/prompts": "^1.9.0",
 		"@modelcontextprotocol/sdk": "^1.32.3",
 		"adm-zip": "^0.6.1",
