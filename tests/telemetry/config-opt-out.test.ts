@@ -66,6 +66,41 @@ describe.each(["claude", "cursor", "gemini", "pi"])("%s hook telemetry", (agent)
 	});
 });
 
+describe("CLI telemetry with a broken config", () => {
+	const runCli = (...args: string[]): string => {
+		const result = spawnSync(process.execPath, [CLI, ...args], {
+			cwd: root,
+			encoding: "utf8",
+			env: childEnv(),
+		});
+		expect(result.error).toBeUndefined();
+		return result.stderr;
+	};
+
+	it.each([
+		["unparseable YAML", `${OPT_OUT}engines: [\n`],
+		["a missing parent", `extends: ./missing.yml\n${OPT_OUT}`],
+		["an invalid value elsewhere", `${OPT_OUT}quality:\n  maxFunctionLoc: high\n`],
+		["an invalid telemetry section", "telemetry: false\n"],
+		["a rejected value", `${OPT_OUT}lint:\n  ruff: nope\n`],
+	])("sends nothing with %s", (_name, content) => {
+		writeConfig(root, content);
+		expect(runCli("rules")).not.toContain("[telemetry]");
+	});
+
+	it("sends no crash report when a scanned directory's config is rejected", () => {
+		writeConfig(path.join(root, "nested"), `${OPT_OUT}lint:\n  ruff: nope\n`);
+		const stderr = runCli("scan", "nested");
+		expect(stderr).toContain("Invalid lint.ruff");
+		expect(stderr).not.toContain("cli_command_failed");
+	});
+
+	it("still reports when the invalid config does not opt out", () => {
+		writeConfig(root, "quality:\n  maxFunctionLoc: high\n");
+		expect(runCli("rules")).toContain("cli_command_completed");
+	});
+});
+
 describe("MCP server telemetry", () => {
 	const runServer = async (toolArguments: Record<string, string> = {}): Promise<string> => {
 		const transport = new StdioClientTransport({

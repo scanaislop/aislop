@@ -1,0 +1,21 @@
+# Use as .gitlab-ci.yml in a disposable project containing templates/aislop.yml.
+include:
+  - local: /templates/aislop.yml
+    inputs:
+      stage: test
+
+aislop:
+  parallel:
+    matrix:
+      - SAMPLE: ["clean", "undefined"]
+  variables:
+    AISLOP_NO_TELEMETRY: "1"
+  before_script:
+    - mkdir -p sample
+    - cd sample
+    - |
+      if [ "$SAMPLE" = undefined ]; then
+        echo 'print(missing)' > example.py
+      else
+        echo 'answer = 42' > example.py
+      fi

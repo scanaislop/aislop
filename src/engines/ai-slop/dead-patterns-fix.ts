@@ -2,37 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { EngineContext } from "../types.js";
 import { detectTrivialComments } from "./comments.js";
+import { findConsoleStatements } from "./console-statement.js";
 import { detectDeadPatterns } from "./dead-patterns.js";
-
-/**
- * Given a starting line that contains an opening `(`, find all lines
- * through the matching `)`. Returns the set of 1-based line numbers.
- */
-const findStatementSpan = (lines: string[], startIndex: number): Set<number> => {
-	const span = new Set<number>();
-	let depth = 0;
-	let started = false;
-
-	for (let i = startIndex; i < lines.length; i++) {
-		const line = lines[i];
-		span.add(i + 1);
-
-		for (const ch of line) {
-			if (ch === "(") {
-				depth++;
-				started = true;
-			} else if (ch === ")") {
-				depth--;
-			}
-		}
-
-		if (started && depth <= 0) {
-			break;
-		}
-	}
-
-	return span;
-};
 
 /**
  * Patterns that indicate a console.log is communicating an error or important
@@ -45,17 +16,6 @@ const ERROR_MESSAGE_PATTERNS = [
 	/\bno\s+(?:\w+\s+)*found\b/i,
 	/\bprocess\.exit\b/,
 ];
-
-/**
- * Extracts the full text of a console statement spanning multiple lines.
- */
-const getStatementText = (lines: string[], span: Set<number>): string => {
-	const spanLines: string[] = [];
-	for (const lineNo of span) {
-		spanLines.push(lines[lineNo - 1]);
-	}
-	return spanLines.join("\n");
-};
 
 /**
  * Determine if a console.log should be replaced with console.error
@@ -131,6 +91,7 @@ const fixFileDeadPatterns = (
 	// Match diagnostic dirs inside the project, not parent dirs of the checkout.
 	const skipConsole = isDiagnosticScriptPath(path.relative(rootDirectory, filePath));
 
+	const consoleStatements = findConsoleStatements(filePath, content);
 	const consoleSpans: Set<number>[] = [];
 	for (const entry of entries) {
 		const index = entry.line - 1;
@@ -138,10 +99,9 @@ const fixFileDeadPatterns = (
 
 		if (entry.rule === "ai-slop/console-leftover") {
 			if (skipConsole) continue;
-			const span = findStatementSpan(lines, index);
-			const statementText = getStatementText(lines, span);
+			const statement = consoleStatements.get(entry.line);
 
-			if (shouldUpgradeToError(statementText)) {
+			if (shouldUpgradeToError(statement?.text ?? lines[index])) {
 				lineReplacements.set(
 					entry.line,
 					lines[index].replace(
@@ -149,8 +109,8 @@ const fixFileDeadPatterns = (
 						"console.error(",
 					),
 				);
-			} else {
-				consoleSpans.push(span);
+			} else if (statement?.removableLines) {
+				consoleSpans.push(new Set(statement.removableLines));
 			}
 		} else {
 			linesToRemove.add(entry.line);

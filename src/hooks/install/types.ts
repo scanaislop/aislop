@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { atomicWrite, readIfExists } from "../io/atomic-write.js";
+import { removeMarkdownFence } from "../io/sentinel.js";
 
 type HookScope = "global" | "project";
 
@@ -15,11 +16,15 @@ export interface HookInstallResult {
 	wrote: string[];
 	skipped: string[];
 	planned: { path: string; summary: string }[];
+	/** Settings files left untouched because they are not plain JSON. */
+	unparsed?: string[];
 }
 
 export interface HookUninstallResult {
 	removed: string[];
 	skipped: string[];
+	/** Settings files left untouched because they are not plain JSON. */
+	unparsed?: string[];
 }
 
 export const emptyResult = (): HookInstallResult => ({
@@ -77,4 +82,14 @@ export const applyRemoval = (
 		atomicWrite(target, nextContent);
 	}
 	result.removed.push(target);
+};
+
+/** Removes the aislop section and deletes the file only when nothing else is in it. */
+export const applyRulesRemoval = (
+	result: HookUninstallResult,
+	opts: { dryRun?: boolean },
+	target: string,
+): void => {
+	const remaining = removeMarkdownFence(readIfExists(target) ?? "");
+	applyRemoval(result, opts, target, remaining.trim().length === 0 ? null : remaining);
 };

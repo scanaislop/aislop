@@ -18,7 +18,7 @@ import { collectCheckOption } from "./commands/fix-checks.js";
 import { initCommand } from "./commands/init.js";
 import { interactiveCommand } from "./commands/interactive.js";
 import { loadConfig } from "./config/index.js";
-import { RUFF_MODES, type RuffMode } from "./config/schema.js";
+import { InvalidConfigError, RUFF_MODES, type RuffMode } from "./config/schema.js";
 import {
 	ensureInstallId,
 	type FailedStage,
@@ -47,11 +47,13 @@ const handleTerminationSignal = (): void => {
 process.on("SIGINT", handleTerminationSignal);
 process.on("SIGTERM", handleTerminationSignal);
 
-const safeTelemetryConfig = () => {
+// A rejected config may contain an opt-out, and it can belong to a directory other than cwd.
+const fatalTelemetryConfig = (error: unknown) => {
+	if (error instanceof InvalidConfigError) return { enabled: false };
 	try {
 		return loadConfig(process.cwd()).telemetry;
 	} catch {
-		return undefined;
+		return { enabled: false };
 	}
 };
 
@@ -59,7 +61,7 @@ ignoreBrokenPipes();
 
 const exitOnFatal = (error: unknown, stage: FailedStage): void => {
 	console.error(error);
-	void reportFatalError(error, stage, safeTelemetryConfig()).finally(() => process.exit(1));
+	void reportFatalError(error, stage, fatalTelemetryConfig(error)).finally(() => process.exit(1));
 };
 
 process.on("uncaughtException", (error) => exitOnFatal(error, "uncaught_exception"));
@@ -196,6 +198,18 @@ const fixProgram = program
 	.addOption(new Option("--changes", "only fix changed files (git diff)").conflicts("staged"))
 	.addOption(new Option("--staged", "only fix staged files").conflicts("changes"))
 	.option("--base <ref>", "diff base for --changes, e.g. origin/main (default HEAD)")
+	.option(
+		"--exclude <patterns>",
+		"comma-separated or repeatable list of paths and files to exclude",
+		commaSeparatedParser,
+		[],
+	)
+	.option(
+		"--include <patterns>",
+		"comma-separated or repeatable list of paths and files to include",
+		commaSeparatedParser,
+		[],
+	)
 	.option("-p, --prompt", "print a prompt for your coding agent to fix remaining issues")
 	.option("--run-checks", "explicitly enable project commands from config fix.checks")
 	.option(
@@ -215,10 +229,10 @@ fixProgram.action(async (directory = ".", _flags, command) => {
 	const flags = command.optsWithGlobals() as Record<
 		string,
 		boolean | string | string[] | undefined
-	> & { ruff?: RuffMode };
+	> & { ruff?: RuffMode; exclude?: string[]; include?: string[] };
 	const checkTimeoutRaw = flags.checkTimeout;
 	const checkList = flags.check;
-	const { exitCode } = await fixCommand(directory, loadRunConfig(directory, flags.ruff), {
+	const { exitCode } = await fixCommand(directory, loadRunConfig(directory, flags), {
 		verbose: Boolean(flags.verbose),
 		force: Boolean(flags.force),
 		safe: Boolean(flags.safe),
@@ -302,13 +316,7 @@ ciProgram.action(async (directory = ".", _flags, command) => {
 		sarif?: boolean;
 		format?: string;
 	};
-	const config = loadRunConfig(directory, flags.ruff);
-	const scopedConfig = {
-		...config,
-		include: [...config.include, ...(flags.include ?? [])],
-		exclude: [...config.exclude, ...(flags.exclude ?? [])],
-	};
-	const { exitCode } = await ciCommand(directory, scopedConfig, {
+	const { exitCode } = await ciCommand(directory, loadRunConfig(directory, flags), {
 		changes: Boolean(flags.changes),
 		staged: Boolean(flags.staged),
 		base: flags.base,
