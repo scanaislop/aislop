@@ -76,7 +76,7 @@ describe("fixUnusedImports — Python comma imports", () => {
 	});
 });
 
-describe("fixUnusedImports — Python imports that span lines", () => {
+describe("fixUnusedImports: Python imports that span lines", () => {
 	it.each([
 		["from os import (path,\n    sep)", "from os import (\n    sep)"],
 		["from os import (path, linesep,\n    sep)", "from os import (linesep,\n    sep)"],
