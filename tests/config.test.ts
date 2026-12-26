@@ -10,6 +10,17 @@ import { parseConfig } from "../src/config/schema.js";
 // ─── parseConfig ──────────────────────────────────────────────────────────────
 
 describe("parseConfig", () => {
+	it.each([
+		[{ enabled: false }, { enabled: false }],
+		[{ enabled: true }, { enabled: true }],
+		[{ enabled: "no" }, { enabled: false }],
+		[null, { enabled: false }],
+		[undefined, {}],
+	])("resolves telemetry %j to %j when another value is invalid", (telemetry, expected) => {
+		const result = parseConfig({ telemetry, quality: { maxFunctionLoc: "high" } });
+		expect(result).toEqual({ ...DEFAULT_CONFIG, telemetry: expected });
+	});
+
 	it("returns defaults when called with null", () => {
 		const result = parseConfig(null);
 		expect(result).toEqual(DEFAULT_CONFIG);
@@ -307,12 +318,12 @@ describe("loadConfig", () => {
 		expect(result.quality.maxFileLoc).toBe(DEFAULT_CONFIG.quality.maxFileLoc);
 	});
 
-	it("returns DEFAULT_CONFIG when config.yml contains invalid YAML", () => {
+	it("returns defaults with telemetry off when config.yml contains invalid YAML", () => {
 		const aislopDir = path.join(tmpDir, CONFIG_DIR);
 		fs.mkdirSync(aislopDir);
 		fs.writeFileSync(path.join(aislopDir, CONFIG_FILE), "{ invalid yaml: [", "utf-8");
 		const result = loadConfig(tmpDir);
-		expect(result).toEqual(DEFAULT_CONFIG);
+		expect(result).toEqual({ ...DEFAULT_CONFIG, telemetry: { enabled: false } });
 	});
 
 	it("returns DEFAULT_CONFIG when config.yml is empty", () => {

@@ -48,7 +48,8 @@ export const loadConfig = (directory: string): AislopConfig => {
 		process.stderr.write(
 			`  ⚠ Failed to parse ${configPath}: ${msg}\n  ⚠ Using default configuration.\n`,
 		);
-		return DEFAULT_CONFIG;
+		// The file may contain an opt-out that could not be read, so keep telemetry off.
+		return { ...DEFAULT_CONFIG, telemetry: { enabled: false } };
 	}
 };
 

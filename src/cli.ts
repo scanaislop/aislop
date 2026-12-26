@@ -18,7 +18,7 @@ import { collectCheckOption } from "./commands/fix-checks.js";
 import { initCommand } from "./commands/init.js";
 import { interactiveCommand } from "./commands/interactive.js";
 import { loadConfig } from "./config/index.js";
-import { RUFF_MODES, type RuffMode } from "./config/schema.js";
+import { InvalidConfigError, RUFF_MODES, type RuffMode } from "./config/schema.js";
 import {
 	ensureInstallId,
 	type FailedStage,
@@ -47,11 +47,13 @@ const handleTerminationSignal = (): void => {
 process.on("SIGINT", handleTerminationSignal);
 process.on("SIGTERM", handleTerminationSignal);
 
-const safeTelemetryConfig = () => {
+// A rejected config may contain an opt-out, and it can belong to a directory other than cwd.
+const fatalTelemetryConfig = (error: unknown) => {
+	if (error instanceof InvalidConfigError) return { enabled: false };
 	try {
 		return loadConfig(process.cwd()).telemetry;
 	} catch {
-		return undefined;
+		return { enabled: false };
 	}
 };
 
@@ -59,7 +61,7 @@ ignoreBrokenPipes();
 
 const exitOnFatal = (error: unknown, stage: FailedStage): void => {
 	console.error(error);
-	void reportFatalError(error, stage, safeTelemetryConfig()).finally(() => process.exit(1));
+	void reportFatalError(error, stage, fatalTelemetryConfig(error)).finally(() => process.exit(1));
 };
 
 process.on("uncaughtException", (error) => exitOnFatal(error, "uncaught_exception"));
