@@ -15,7 +15,12 @@ interface TextRange {
 	end: number;
 }
 
-// Dropping an initializer is only safe when evaluating it has no effect.
+interface TextEdit extends TextRange {
+	text: string;
+}
+
+// Dropping or moving an initializer is only safe when evaluating it has no effect. Even a bare
+// name can throw or run a getter, so names do not count.
 const isInert = (node: ts.Expression): boolean => {
 	if (ts.isObjectLiteralExpression(node)) {
 		return node.properties.every(
@@ -29,7 +34,6 @@ const isInert = (node: ts.Expression): boolean => {
 	if (ts.isPrefixUnaryExpression(node)) return ts.isNumericLiteral(node.operand);
 	return (
 		ts.isLiteralExpression(node) ||
-		ts.isIdentifier(node) ||
 		ts.isArrowFunction(node) ||
 		ts.isFunctionExpression(node) ||
 		node.kind === ts.SyntaxKind.TrueKeyword ||
@@ -49,11 +53,12 @@ const keyOf = (property: ts.ObjectLiteralElementLike): string | null => {
 const propertyRange = (
 	content: string,
 	source: ts.SourceFile,
-	property: ts.Node,
-	next: ts.Node,
+	siblings: ts.NodeArray<ts.ObjectLiteralElementLike>,
+	property: ts.ObjectLiteralElementLike,
 ): TextRange => {
+	const next = siblings[siblings.indexOf(property) + 1];
 	const start = property.getStart(source);
-	const end = next.pos;
+	const end = next?.pos ?? (siblings.hasTrailingComma ? siblings.end : property.end);
 	const lineStart = content.lastIndexOf("\n", start - 1) + 1;
 	const spacing = /^[ \t]*/.exec(content.slice(end))?.[0].length ?? 0;
 	const lineBreak = /^\r?\n/.exec(content.slice(end + spacing))?.[0].length ?? 0;
@@ -63,33 +68,63 @@ const propertyRange = (
 	return { start, end: lineBreak > 0 ? end : end + spacing };
 };
 
-const collectRanges = (
+const editsForKey = (
+	content: string,
+	source: ts.SourceFile,
+	siblings: ts.NodeArray<ts.ObjectLiteralElementLike>,
+	matches: ts.ObjectLiteralElementLike[],
+): TextEdit[] => {
+	// A data value between a getter and a setter resets the pair, so mixed groups stay.
+	if (matches.some(ts.isAccessor)) return [];
+	const remove = (property: ts.ObjectLiteralElementLike): TextEdit => ({
+		...propertyRange(content, source, siblings, property),
+		text: "",
+	});
+	const values = matches.filter(ts.isPropertyAssignment);
+	const inert = values.filter((property) => isInert(property.initializer));
+	const last = matches[matches.length - 1];
+	const adjacent = siblings.indexOf(last) - siblings.indexOf(matches[0]) === matches.length - 1;
+	// The last value is the one that takes effect, so earlier ones go.
+	if (adjacent) return inert.filter((property) => property !== last).map(remove);
+
+	// The key keeps its first position in the object, so the last value moves there.
+	if (inert.length !== matches.length) return [];
+	const first = inert[0].initializer;
+	const effective = inert[inert.length - 1].initializer;
+	return [
+		{ start: first.getStart(source), end: first.end, text: effective.getText(source) },
+		...inert.slice(1).map(remove),
+	];
+};
+
+const collectEdits = (
 	content: string,
 	source: ts.SourceFile,
 	duplicates: DuplicateKey[],
-): TextRange[] => {
-	const ranges = new Map<number, TextRange>();
+): TextEdit[] => {
+	const edits: TextEdit[] = [];
 	const lineOf = (node: ts.Node): number =>
 		source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 
 	const visit = (node: ts.Node): void => {
 		if (ts.isObjectLiteralExpression(node)) {
+			const groups = new Map<string, ts.ObjectLiteralElementLike[]>();
 			for (const { key, line } of duplicates) {
 				const matches = node.properties.filter((property) => keyOf(property) === key);
 				if (matches.length < 2 || !matches.some((property) => lineOf(property) === line)) continue;
-				// The last value is the one that takes effect, so earlier ones go.
-				for (const property of matches.slice(0, -1)) {
-					if (!ts.isPropertyAssignment(property) || !isInert(property.initializer)) continue;
-					const next = node.properties[node.properties.indexOf(property) + 1];
-					const range = propertyRange(content, source, property, next);
-					ranges.set(range.start, range);
-				}
+				groups.set(key, matches);
 			}
+			const own = [...groups.values()].flatMap((matches) =>
+				editsForKey(content, source, node.properties, matches),
+			);
+			edits.push(...own);
+			// Edits inside a value that moves would overlap, so they wait for the next run.
+			if (own.length > 0) return;
 		}
 		ts.forEachChild(node, visit);
 	};
 	visit(source);
-	return [...ranges.values()];
+	return edits;
 };
 
 export const removeDuplicateKeys = (rootDirectory: string, diagnostics: Diagnostic[]): void => {
@@ -106,16 +141,12 @@ export const removeDuplicateKeys = (rootDirectory: string, diagnostics: Diagnost
 		if (!fs.existsSync(filePath)) continue;
 		const content = fs.readFileSync(filePath, "utf-8");
 		const source = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
-		const ranges = collectRanges(content, source, duplicates).sort((a, b) => b.start - a.start);
-		if (ranges.length === 0) continue;
+		const edits = collectEdits(content, source, duplicates).sort((a, b) => b.start - a.start);
+		if (edits.length === 0) continue;
 
 		let next = content;
-		let boundary = content.length;
-		for (const { start, end } of ranges) {
-			// A range nested in or touching a later one is left for the next run.
-			if (end > boundary) continue;
-			next = next.slice(0, start) + next.slice(end);
-			boundary = start;
+		for (const { start, end, text } of edits) {
+			next = next.slice(0, start) + text + next.slice(end);
 		}
 		fs.writeFileSync(filePath, next);
 	}

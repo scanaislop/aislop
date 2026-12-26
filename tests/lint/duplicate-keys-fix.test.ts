@@ -46,7 +46,7 @@ describe("duplicate object keys", () => {
 			...other,
 		]);
 
-		expect(result).toEqual(["export const a = {", "\tid: 2,", '\tname: "second",', "};", ...other]);
+		expect(result).toEqual(["export const a = {", '\tname: "second",', "\tid: 2,", "};", ...other]);
 	});
 
 	it("removes every line of a multi-line value", async () => {
@@ -66,6 +66,27 @@ describe("duplicate object keys", () => {
 		expect(await fix(["export const a = { name: 1, name: 2, id: 3 };"])).toEqual([
 			"export const a = { name: 2, id: 3 };",
 		]);
+	});
+
+	it("moves the last value of every separated key to its first position", async () => {
+		expect(await fix(["export const a = { x: 1, y: 1, x: 2, y: [2] };"])).toEqual([
+			"export const a = { x: 2, y: [2], };",
+		]);
+	});
+
+	it.each([
+		["a getter and setter pair", "get x() { return 9; }, x: 1, set x(v) {}"],
+		["a value read from a name", "x: observed, x: 2"],
+		["a moved value that runs code", "x: 1, y: next(), x: next()"],
+	])("leaves %s", async (_name, properties) => {
+		const lines = [
+			"const observed = Math.random();",
+			"const next = () => observed;",
+			`export const a = { ${properties} };`,
+			"export { next };",
+		];
+
+		expect(await fix(lines)).toEqual(lines);
 	});
 
 	it("leaves a duplicate whose value may have side effects", async () => {
