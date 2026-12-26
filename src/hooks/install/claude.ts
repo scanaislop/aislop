@@ -4,9 +4,11 @@ import { AISLOP_MD_BODY } from "../assets.js";
 import { readIfExists } from "../io/atomic-write.js";
 import { AISLOP_SENTINEL_KEY, removeAislopEntries, upsertHookGroup } from "../io/json-patch.js";
 import { sentinelHash, upsertMarkdownFence } from "../io/sentinel.js";
+import { parseSettingsJson } from "../io/settings-json.js";
 import {
 	applyContent,
 	applyRemoval,
+	applyRulesRemoval,
 	emptyResult,
 	type HookInstallOpts,
 	type HookInstallResult,
@@ -94,15 +96,7 @@ const buildFileChangedHookGroup = () => {
 	};
 };
 
-const renderSettings = (existingRaw: string | null, qualityGate: boolean): string => {
-	let obj: Record<string, unknown> = {};
-	if (existingRaw) {
-		try {
-			obj = JSON.parse(existingRaw) as Record<string, unknown>;
-		} catch {
-			obj = {};
-		}
-	}
+const renderSettings = (obj: Record<string, unknown>, qualityGate: boolean): string => {
 	let next = upsertHookGroup(obj, "PostToolUse", buildHookGroup());
 	next = upsertHookGroup(next, "FileChanged", buildFileChangedHookGroup());
 	if (qualityGate) next = upsertHookGroup(next, "Stop", buildStopHookGroup());
@@ -114,7 +108,9 @@ export const installClaude = (opts: HookInstallOpts): HookInstallResult => {
 	const paths = resolveClaudePaths(opts);
 	const result = emptyResult();
 
-	const nextSettings = renderSettings(readIfExists(paths.settings), Boolean(opts.qualityGate));
+	const settings = parseSettingsJson(readIfExists(paths.settings));
+	if (!settings) return { ...result, unparsed: [paths.settings] };
+	const nextSettings = renderSettings(settings, Boolean(opts.qualityGate));
 	applyContent(
 		result,
 		opts,
@@ -154,13 +150,10 @@ export const uninstallClaude = (
 	const result: HookUninstallResult = { removed: [], skipped: [] };
 
 	const settingsRaw = readIfExists(paths.settings);
-	if (settingsRaw) {
-		let obj: Record<string, unknown> = {};
-		try {
-			obj = JSON.parse(settingsRaw) as Record<string, unknown>;
-		} catch {
-			obj = {};
-		}
+	const obj = parseSettingsJson(settingsRaw);
+	if (!obj) {
+		result.unparsed = [paths.settings];
+	} else if (settingsRaw) {
 		const afterPostToolUse = removeAislopEntries(obj, "PostToolUse").next;
 		const afterFileChanged = removeAislopEntries(afterPostToolUse, "FileChanged").next;
 		const stripped = removeAislopEntries(afterFileChanged, "Stop").next;
@@ -178,12 +171,7 @@ export const uninstallClaude = (
 		result.skipped.push(paths.settings);
 	}
 
-	const existingMd = readIfExists(paths.aislopMd);
-	if (existingMd != null) {
-		applyRemoval(result, opts, paths.aislopMd, null);
-	} else {
-		result.skipped.push(paths.aislopMd);
-	}
+	applyRulesRemoval(result, opts, paths.aislopMd);
 
 	const claudeMd = readIfExists(paths.claudeMd);
 	if (claudeMd?.includes("@AISLOP.md")) {

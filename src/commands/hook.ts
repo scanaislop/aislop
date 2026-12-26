@@ -99,6 +99,7 @@ export const hookInstall = async (flags: InstallFlags): Promise<void> => {
 		items.push({ agent, scope: opts.scope, result });
 	}
 	process.stdout.write(renderHookInstall({ dryRun: flags.dryRun, items }));
+	if (items.some((item) => item.result.unparsed)) process.exitCode = 1;
 };
 
 export const hookUninstall = async (flags: InstallFlags): Promise<void> => {
@@ -109,9 +110,11 @@ export const hookUninstall = async (flags: InstallFlags): Promise<void> => {
 		items.push({ agent, scope: opts.scope, result });
 	}
 	process.stdout.write(renderHookUninstall({ dryRun: flags.dryRun, items }));
+	if (items.some((item) => item.result.unparsed)) process.exitCode = 1;
 };
 
 const installStatus = (item: HookInstallRenderItem, dryRun: boolean): string => {
+	if (item.result.unparsed) return "not installed";
 	if (dryRun) return item.result.planned.length > 0 ? "planned" : "up to date";
 	return item.result.wrote.length > 0 ? "updated" : "up to date";
 };
@@ -150,8 +153,17 @@ const renderHookOperation = (input: {
 	return `${lines.join("\n")}\n`;
 };
 
+const unparsedRows = (paths: string[] = []): DisplayRow[] =>
+	paths.map((path) => ({
+		label: "Unchanged",
+		value: `${path} is not plain JSON. Remove comments and trailing commas, then rerun.`,
+	}));
+
 const installRows = (item: HookInstallRenderItem, dryRun: boolean): DisplayRow[] => {
-	const rows: DisplayRow[] = [{ label: "Scope", value: item.scope }];
+	const rows: DisplayRow[] = [
+		{ label: "Scope", value: item.scope },
+		...unparsedRows(item.result.unparsed),
+	];
 	if (dryRun) {
 		for (const op of item.result.planned) {
 			rows.push({ label: "Path", value: op.path }, { label: "Change", value: op.summary });
@@ -179,12 +191,19 @@ export const renderHookInstall = (input: {
 
 const uninstallRows = (item: HookUninstallRenderItem, dryRun: boolean): DisplayRow[] => [
 	{ label: "Scope", value: item.scope },
+	...unparsedRows(item.result.unparsed),
 	...item.result.removed.map((path) => ({
 		label: dryRun ? "Remove" : "Removed",
 		value: path,
 	})),
 	...item.result.skipped.map((path) => ({ label: "Skipped", value: path })),
 ];
+
+const uninstallStatus = (item: HookUninstallRenderItem, dryRun: boolean): string => {
+	if (item.result.unparsed) return "not fully removed";
+	if (item.result.removed.length === 0) return "nothing installed";
+	return dryRun ? "planned" : "removed";
+};
 
 export const renderHookUninstall = (input: {
 	dryRun: boolean;
@@ -193,14 +212,11 @@ export const renderHookUninstall = (input: {
 	renderHookOperation({
 		command: "Hook uninstall",
 		dryRun: input.dryRun,
-		items: input.items.map((item) => {
-			const changed = item.result.removed.length > 0;
-			return {
-				agent: item.agent,
-				status: changed ? (input.dryRun ? "planned" : "removed") : "nothing installed",
-				rows: uninstallRows(item, input.dryRun),
-			};
-		}),
+		items: input.items.map((item) => ({
+			agent: item.agent,
+			status: uninstallStatus(item, input.dryRun),
+			rows: uninstallRows(item, input.dryRun),
+		})),
 	});
 
 export const hookStatus = async (): Promise<void> => {
