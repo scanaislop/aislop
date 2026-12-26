@@ -42,7 +42,7 @@ export const fixUnusedImports = async (context: EngineContext): Promise<void> =>
 				? getJsImportSpan(lines, lineIdx)
 				: [lineIdx];
 
-			if (allUnused) {
+			if (allUnused && !continuesOnNextLine(lines[lineIdx], analysis.ext)) {
 				for (const idx of importSpan) {
 					linesToRemove.add(idx);
 				}
@@ -165,6 +165,14 @@ const rewriteJsImportSpan = (
 	}
 };
 
+// Names after the first line of a Python import are not analyzed, so its first line must
+// stay and keep the statement open.
+const continuesOnNextLine = (line: string, ext: string): boolean => {
+	if (!PY_EXTENSIONS.has(ext)) return false;
+	const code = line.replace(/#.*$/, "").trimEnd();
+	return code.endsWith("\\") || (code.includes("(") && !code.includes(")"));
+};
+
 const rewritePyImportLine = (lines: string[], lineIdx: number, unusedNames: Set<string>): void => {
 	const line = lines[lineIdx];
 	const fromMatch = line.match(/^(\s*from\s+[\w.]+\s+import\s+)(.+)$/);
@@ -178,16 +186,23 @@ const rewritePyImportLine = (lines: string[], lineIdx: number, unusedNames: Set<
 	const hasParen = importPart.startsWith("(");
 	const cleaned = importPart.replace(/[()]/g, "");
 
-	const specifiers = cleaned.split(",").map((s) => s.trim());
+	const specifiers = cleaned
+		.split(",")
+		.map((s) => s.trim())
+		.filter(Boolean);
 	const keptSpecifiers = specifiers.filter((spec) => {
 		const parts = spec.split(/\s+as\s+/);
 		const localName = parts.length > 1 ? parts[1].trim() : parts[0].trim();
 		return !unusedNames.has(localName);
 	});
 
-	if (keptSpecifiers.length === 0) return;
-
 	const joined = keptSpecifiers.join(", ");
+	if (hasParen && !importPart.includes(")")) {
+		lines[lineIdx] = `${prefix}(${joined}${joined ? "," : ""}`;
+		return;
+	}
+	if (!joined) return;
+
 	lines[lineIdx] = hasParen ? `${prefix}(${joined})` : `${prefix}${joined}`;
 };
 
