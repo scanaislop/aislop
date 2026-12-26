@@ -8,7 +8,10 @@ $previous = $env:AISLOP_NO_TELEMETRY
 try {
     $env:AISLOP_NO_TELEMETRY = '1'
     Expand-Archive -LiteralPath $Archive -DestinationPath $dir
-    $cli = Join-Path $dir 'aislop.cmd'
+    $cli = Join-Path $dir 'aislop.exe'
+    $version = & $cli --version
+    if ($LASTEXITCODE -ne 0 -or $version -ne (& (Join-Path $dir 'aislop.cmd') --version)) { throw 'Launcher version mismatch' }
+    if (!(Test-Path (Join-Path $dir 'aislop-mcp.exe'))) { throw 'Missing MCP executable' }
     New-Item -Path $project -ItemType Directory | Out-Null
     $file = Join-Path $project 'demo.py'
     Set-Content -Path $file -Value "import os`nanswer = 42" -Encoding ascii
