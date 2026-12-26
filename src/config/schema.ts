@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { parseWithoutInvalidValues } from "./drop-invalid.js";
 
 export const JvmSecuritySchema = z.strictObject({
 	spotbugs: z.boolean().default(false),
@@ -265,8 +266,7 @@ const preNormalizeFixChecks = (raw: Record<string, unknown>): void => {
 	if (typeof record.checks === "string") record.checks = [record.checks];
 };
 
-// A config that fails validation falls back to defaults, but its telemetry choice
-// must survive. If that choice is itself invalid, assume an opt-out.
+// Dropping an invalid telemetry value would turn telemetry on, so assume an opt-out instead.
 const recoverTelemetry = (raw: Record<string, unknown>): AislopConfig["telemetry"] => {
 	if (raw.telemetry === undefined) return defaults.telemetry;
 	const result = TelemetrySchema.safeParse(raw.telemetry);
@@ -283,23 +283,22 @@ const preMergeWeights = (raw: Record<string, unknown>): void => {
 	scoring.weights = { ...DEFAULT_WEIGHTS, ...userWeights };
 };
 
-export const parseConfig = (raw: unknown): AislopConfig => {
+export const parseConfig = (
+	raw: unknown,
+	onInvalid: (issue: string) => void = () => undefined,
+): AislopConfig => {
 	if (!raw || typeof raw !== "object") return defaults;
 	validateJvmConfig(raw as Record<string, unknown>);
 
-	try {
-		const input = raw as Record<string, unknown>;
-		preMergeWeights(input);
-		preNormalizeFixChecks(input);
-		return AislopConfigSchema.parse(input);
-	} catch (error) {
-		if (
-			error instanceof z.ZodError &&
-			error.issues.some((issue) => issue.path.join(".") === "lint.ruff")
-		) {
-			throw new InvalidConfigError("Invalid lint.ruff. Choose packaged or project.");
-		}
-		// If validation fails, return defaults rather than crashing
-		return { ...defaults, telemetry: recoverTelemetry(raw as Record<string, unknown>) };
+	const input = raw as Record<string, unknown>;
+	preMergeWeights(input);
+	preNormalizeFixChecks(input);
+	const result = AislopConfigSchema.safeParse(input);
+	if (result.success) return result.data;
+	if (result.error.issues.some((issue) => issue.path.join(".") === "lint.ruff")) {
+		throw new InvalidConfigError("Invalid lint.ruff. Choose packaged or project.");
 	}
+	const config = parseWithoutInvalidValues(AislopConfigSchema, input, onInvalid);
+	config.scoring.weights = { ...DEFAULT_WEIGHTS, ...config.scoring.weights };
+	return { ...config, telemetry: recoverTelemetry(input) };
 };

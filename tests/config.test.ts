@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { CONFIG_DIR, CONFIG_FILE, findConfigDir, loadConfig } from "../src/config/index.js";
 import { parseConfig } from "../src/config/schema.js";
@@ -61,6 +61,40 @@ describe("parseConfig", () => {
 		expect(result.security.audit).toBe(false);
 		// Untouched values stay at defaults
 		expect(result.security.auditTimeout).toBe(DEFAULT_CONFIG.security.auditTimeout);
+	});
+
+	it("keeps valid settings when others are invalid", () => {
+		const issues: string[] = [];
+		const result = parseConfig(
+			{
+				quality: { maxFunctionLoc: "high", maxFileLoc: 200 },
+				scoring: { weights: { lint: 0.1, security: "high" } },
+				ci: { failBelow: 90, format: "sarif" },
+				exclude: ["legacy", 3],
+			},
+			(issue) => issues.push(issue),
+		);
+		expect(result.quality.maxFunctionLoc).toBe(DEFAULT_CONFIG.quality.maxFunctionLoc);
+		expect(result.quality.maxFileLoc).toBe(200);
+		expect(result.scoring.weights).toEqual({ ...DEFAULT_CONFIG.scoring.weights, lint: 0.1 });
+		expect(result.ci.failBelow).toBe(90);
+		expect(result.exclude).toEqual(["legacy"]);
+		expect(issues.map((issue) => issue.split(":")[0]).sort()).toEqual([
+			"ci.format",
+			"exclude.1",
+			"quality.maxFunctionLoc",
+			"scoring.weights.security",
+		]);
+	});
+
+	it("drops an override whose file list is unusable instead of applying it everywhere", () => {
+		const result = parseConfig({
+			overrides: [
+				{ files: "src/legacy", rules: { "ai-slop/any": "off" } },
+				{ files: ["tests"], quality: { maxFileLoc: 900 } },
+			],
+		});
+		expect(result.overrides).toEqual([{ files: ["tests"], quality: { maxFileLoc: 900 } }]);
 	});
 
 	it("falls back to defaults when ci.format is an invalid value", () => {
@@ -316,6 +350,25 @@ describe("loadConfig", () => {
 		expect(result.quality.maxFunctionLoc).toBe(40);
 		// Defaults preserved for other fields
 		expect(result.quality.maxFileLoc).toBe(DEFAULT_CONFIG.quality.maxFileLoc);
+	});
+
+	it("names an invalid value on stderr once and keeps the rest of config.yml", () => {
+		const aislopDir = path.join(tmpDir, CONFIG_DIR);
+		fs.mkdirSync(aislopDir);
+		fs.writeFileSync(
+			path.join(aislopDir, CONFIG_FILE),
+			"quality:\n  maxFunctionLoc: high\nci:\n  failBelow: 90\n",
+			"utf-8",
+		);
+		const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		try {
+			expect(loadConfig(tmpDir).ci.failBelow).toBe(90);
+			loadConfig(tmpDir);
+			expect(stderr).toHaveBeenCalledTimes(1);
+			expect(stderr.mock.calls[0][0]).toContain("quality.maxFunctionLoc");
+		} finally {
+			stderr.mockRestore();
+		}
 	});
 
 	it("returns defaults with telemetry off when config.yml contains invalid YAML", () => {
