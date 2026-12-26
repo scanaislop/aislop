@@ -46,6 +46,8 @@ const FIX_FLAGS = [
 	"--changes",
 	"--staged",
 	"--base <ref>",
+	"--include <patterns>",
+	"--exclude <patterns>",
 	"-p, --prompt",
 	"--check <command>",
 	"--run-checks",
