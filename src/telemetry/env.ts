@@ -114,7 +114,7 @@ export const detectInstallChannel = (
 	return "unknown";
 };
 
-const CI_ENV_KEYS = [
+export const CI_ENV_KEYS = [
 	"CI",
 	"GITHUB_ACTIONS",
 	"GITLAB_CI",

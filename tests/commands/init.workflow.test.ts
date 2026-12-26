@@ -58,6 +58,7 @@ describe("init --strict", () => {
 		expect(config).toContain("typecheck: true");
 		expect(config).toContain("expoDoctor: false");
 		expect(config).toContain("failBelow: 85");
+		expect(config).not.toContain("telemetry");
 		expect(fs.existsSync(path.join(tmpDir, ".aislop/rules.yml"))).toBe(true);
 		expect(fs.existsSync(path.join(tmpDir, ".github/workflows/aislop.yml"))).toBe(true);
 	});

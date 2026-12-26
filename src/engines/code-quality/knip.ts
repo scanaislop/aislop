@@ -310,6 +310,8 @@ export const fixUnusedDependencies = async (
 	const unusedDevDeps = new Set<string>();
 
 	for (const d of diagnostics) {
+		// Knip also reports workspace packages; their findings say nothing about this manifest.
+		if (d.filePath !== "package.json") continue;
 		const pkgName = d.message.replace(/^Unused (dev)?[Dd]ependency: /, "");
 		if (d.rule === "knip/dependencies") unusedDeps.add(pkgName);
 		if (d.rule === "knip/devDependencies") unusedDevDeps.add(pkgName);

@@ -76,6 +76,23 @@ describe("fixUnusedImports — Python comma imports", () => {
 	});
 });
 
+describe("fixUnusedImports: Python imports that span lines", () => {
+	it.each([
+		["from os import (path,\n    sep)", "from os import (\n    sep)"],
+		["from os import (path, linesep,\n    sep)", "from os import (linesep,\n    sep)"],
+		["from os import path, \\\n    sep", "from os import \\\n    sep"],
+		["import json, \\\n    sep", "import \\\n    sep"],
+	])(
+		"keeps the statement open when names on its first line are unused: %s",
+		async (before, after) => {
+			const body = "\n\nprint(sep, linesep)\n";
+			const file = write("m.py", before + body);
+			await fixUnusedImports(makeContext([file]));
+			expect(fs.readFileSync(file, "utf-8")).toBe(after + body);
+		},
+	);
+});
+
 it("preserves implicit public exports in package initializers during fix", async () => {
 	const source = "from .reader import open_stream\n";
 	const file = write("__init__.py", source);

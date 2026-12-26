@@ -71,13 +71,14 @@ export const runGeminiHook = async (
 	if (!release) return 0;
 
 	try {
-		const { diagnostics, score, rootDirectory } = await runScopedScan(cwd, files);
+		const { diagnostics, score, rootDirectory, telemetry } = await runScopedScan(cwd, files);
 		const feedback = buildFeedback(diagnostics, score, rootDirectory, undefined, {
 			agent: "gemini",
 			touchedFiles: files,
 		});
 		track({
 			event: "hook_scan_completed",
+			config: telemetry,
 			properties: buildHookScanCompletedProps({
 				agent: "gemini",
 				score,

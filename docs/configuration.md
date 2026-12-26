@@ -2,6 +2,8 @@
 
 Run `aislop init` to generate `.aislop/config.yml` with default values. aislop also reads `.aislop/config.yaml` and `.aislop/rules.yaml`; when both spellings exist, the `.yml` file wins.
 
+If a value is invalid, aislop prints a warning that names it, uses the default for that value, and keeps your other settings.
+
 ## Default config
 
 ```yaml
@@ -45,8 +47,8 @@ ci:
   format: json
   # baseline: .aislop/ci-baseline.json   # fail only on findings not in this file (see docs/ci.md)
 
-telemetry:
-  enabled: true          # set to false to opt out
+# telemetry:
+#   enabled: false       # opt out; when unset, telemetry is on locally and off in CI
 ```
 
 ## Ordered per-file overrides
