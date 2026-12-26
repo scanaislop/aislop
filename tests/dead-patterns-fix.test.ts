@@ -421,7 +421,7 @@ describe("fixDeadPatterns — does not create silent regressions", () => {
 
 // ─── Removal must not touch surrounding code ─────────────────────────────────
 
-describe("fixDeadPatterns — surrounding code is preserved", () => {
+describe("fixDeadPatterns: surrounding code is preserved", () => {
 	const fixSource = async (lines: string[], name = "app.ts"): Promise<string> => {
 		const file = writeFile(name, lines.join("\n"));
 		await fixDeadPatterns(makeContext([file]));
