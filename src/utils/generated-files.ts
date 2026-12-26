@@ -52,13 +52,19 @@ const leadingCommentLines = (header: string): string[] => {
 	return lines;
 };
 
+// Lines that stand alone at the top of a file, so the next line is not their continuation.
+const HEADER_METADATA = /^#!|SPDX-|copyright|coding[:=]|-(?:disable|enable|ignore)\b/i;
+
 const hasGeneratedBanner = (header: string): boolean => {
 	if (EXPLICIT_MARKERS.some((pattern) => pattern.test(header))) return true;
 	let previous = "";
 	for (const line of leadingCommentLines(header)) {
-		const text = line.replace(/^[^\w@<]+/, "").replace(/^(?:note|warning|important)\W+/i, "");
+		const text = line
+			.replace(/^(?:<!--)?[^\w@<]+/, "")
+			.replace(/^(?:note|warning|important)\W+/i, "");
 		// A lowercase line after unfinished text is a wrapped sentence, not a banner.
-		const continues = /^[a-z]/.test(text) && /[\w,)]$/.test(previous);
+		const continues =
+			/^[a-z]/.test(text) && /[\w,)]$/.test(previous) && !HEADER_METADATA.test(previous);
 		if (!continues && BANNER_OPENINGS.some((pattern) => pattern.test(text))) return true;
 		previous = line;
 	}
