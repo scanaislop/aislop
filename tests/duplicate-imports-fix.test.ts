@@ -164,4 +164,35 @@ describe("fixDuplicateImports — merging two imports from the same module", () 
 		expect(out).toContain(`import { A, B, C } from "./mod";`);
 		expect(out.match(/A,/g)?.length ?? 0).toBeLessThanOrEqual(1);
 	});
+
+	it("keeps imported names that contain $", async () => {
+		writeFile(
+			"src/dollar.ts",
+			[`import { a } from "./mod";`, `import { $b, c as $c } from "./mod";`, ``].join("\n"),
+		);
+
+		await fixDuplicateImports(buildContext());
+
+		expect(readFile("src/dollar.ts")).toBe(`import { a, $b, c as $c } from "./mod";\n`);
+	});
+
+	it.each([
+		["a block comment", "/*", "*/"],
+		["a template string", "export const sample = `", "`;"],
+	])("ignores import text inside %s", async (_name, open, close) => {
+		const source = [
+			`import { a } from "./mod";`,
+			open,
+			`import { b } from "./mod";`,
+			close,
+			`import { c } from "./mod" with { type: "json" };`,
+			`export const value = a + c;`,
+			``,
+		].join("\n");
+		writeFile("src/quoted.ts", source);
+
+		await fixDuplicateImports(buildContext());
+
+		expect(readFile("src/quoted.ts")).toBe(source);
+	});
 });
