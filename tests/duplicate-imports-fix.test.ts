@@ -176,6 +176,17 @@ describe("fixDuplicateImports — merging two imports from the same module", () 
 		expect(readFile("src/dollar.ts")).toBe(`import { a, $b, c as $c } from "./mod";\n`);
 	});
 
+	it("keeps escapes in the module path", async () => {
+		writeFile(
+			"src/escaped.ts",
+			[`import { a } from "./a\\\\b";`, `import { c } from "./a\\\\b";`, ``].join("\n"),
+		);
+
+		await fixDuplicateImports(buildContext());
+
+		expect(readFile("src/escaped.ts")).toBe(`import { a, c } from "./a\\\\b";\n`);
+	});
+
 	it.each([
 		["a block comment", "/*", "*/"],
 		["a template string", "export const sample = `", "`;"],

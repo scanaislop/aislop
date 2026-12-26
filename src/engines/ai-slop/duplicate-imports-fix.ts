@@ -95,13 +95,13 @@ const mergeImports = (group: ImportStmt[]): string | null => {
 		...insertionOrder.filter((n) => n.isType),
 	];
 	const allTypeOnly = namedList.length > 0 && namedList.every((n) => n.isType);
-	const module = group[0].module;
+	const module = JSON.stringify(group[0].module);
 
 	if (!defaultName && namedList.length === 0) return null;
 
 	if (!defaultName && allTypeOnly) {
 		const items = namedList.map((n) => formatNamed(n, true)).join(", ");
-		return `import type { ${items} } from "${module}";`;
+		return `import type { ${items} } from ${module};`;
 	}
 
 	const parts: string[] = [];
@@ -110,7 +110,7 @@ const mergeImports = (group: ImportStmt[]): string | null => {
 		const items = namedList.map((n) => formatNamed(n, false)).join(", ");
 		parts.push(`{ ${items} }`);
 	}
-	return `import ${parts.join(", ")} from "${module}";`;
+	return `import ${parts.join(", ")} from ${module};`;
 };
 
 export const fixDuplicateImports = async (context: EngineContext): Promise<void> => {
