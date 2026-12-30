@@ -238,7 +238,7 @@ The rules that make aislop unique. These catch the patterns AI assistants leave 
 | `ai-slop/rust-non-test-unwrap` | warning | Rust `.unwrap()` in production code where errors should be handled or documented |
 | `ai-slop/rust-todo-stub` | warning | Rust `todo!()` stubs in production code |
 | `ai-slop/hallucinated-import` | error | Imports of JS/TS packages that are not declared in the project manifest |
-| `ai-slop/tautological-test` | warning | JavaScript/TypeScript assertions comparing equal fixed literals, plus standalone Python `assert True` statements, which cannot fail |
+| `ai-slop/tautological-test` | warning | JavaScript/TypeScript assertions comparing equal fixed literals, standalone Python `assert True` statements, and simple true assertions in Blood test blocks |
 | `ai-slop/csharp-not-implemented` | warning | C# `throw new NotImplementedException()` stubs the agent forgot to fill in |
 | `ai-slop/csharp-redundant-doc-comment` | warning | C# XML-doc `<summary>` that just restates the member (`Gets or sets the X`) without adding information |
 | `ai-slop/csharp-async-void` | warning | C# `async void` methods that aren't event handlers (can't be awaited; exceptions crash the process) |
@@ -350,6 +350,17 @@ See [examples/architecture-rules.yml](../examples/architecture-rules.yml) for a 
 | C# | -- | jb inspectcode + Roslynator (optional, each independently togglable) | complexity | NotImplementedException, redundant XML-doc, async, exceptions, comments | Secrets |
 | C/C++ | clang-format (requires `.clang-format`) | cppcheck + clang-tidy (clang-tidy requires `compile_commands.json`) | complexity | Not-implemented stubs, using-namespace-std in headers, C-style casts, manual delete, iostream leftovers | Secrets |
 | Scala | scalafmt (requires `.scalafmt.conf`) | -- | File size | Imports, exceptions, console leftovers, broad catch, comments | Secrets, SQL/shell injection, deserialization |
+| Blood (beta) | -- | -- | File size | Empty functions, thin wrappers, generic naming, TODO stubs, narrative and meta comments, tautological tests | Secrets |
+
+Blood support is lexical, not a substitute for `blood check` or `blood lint`. The scanner distinguishes
+`//` comments, `///` docs, character, byte, C, raw and triple-quoted strings, and interpolated expressions.
+Function checks cover simple single-line signatures. The wrapper check requires a non-public free function
+forwarding plain parameters in order. Assertion checks look inside `test "..." { ... }` blocks, including
+inline tests and `*_tests.blood` files. They cover `assert true` and small decimal literal equalities
+with at most one addition (for example `assert 1i32 + 1 == 2`). No general constant evaluation,
+control-flow analysis, catch/fallback checks, language-specific formatting or automatic fixes.
+The [sample package](../tests/fixtures/blood) passes `blood check .` and
+`blood test logic_tests.blood --engine vm` with Blood 0.0.26 but deliberately contains four findings.
 
 Scala detection is lexical. Catch checks cover braced, indentation-based, and mixed
 handlers, including nested case boundaries and multiline guards. Unused-import checks

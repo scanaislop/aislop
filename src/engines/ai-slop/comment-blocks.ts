@@ -1,3 +1,4 @@
+import { maskBlood } from "../../utils/source-masker-blood.js";
 import { isAislopDirectiveLine } from "../../utils/suppress.js";
 import { MEANINGFUL_JSDOC_TAGS } from "./narrative-comments-patterns.js";
 
@@ -23,6 +24,9 @@ const stripJsdocLine = (line: string): string =>
 
 const stripLineComment = (line: string): string => line.replace(/^\s*(?:(?:\/\/)|#)\s?/, "");
 
+export const commentLines = (content: string, ext: string): string[] =>
+	(ext === ".blood" ? maskBlood(content, "strings") : content).split("\n");
+
 export const getCommentSyntax = (ext: string): { linePrefixes: string[] } | null => {
 	switch (ext) {
 		case ".ts":
@@ -33,6 +37,7 @@ export const getCommentSyntax = (ext: string): { linePrefixes: string[] } | null
 		case ".cjs":
 		case ".go":
 		case ".rs":
+		case ".blood":
 		case ".java":
 		case ".scala":
 		case ".cs":

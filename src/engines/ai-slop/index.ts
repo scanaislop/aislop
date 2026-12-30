@@ -1,5 +1,6 @@
 import type { Diagnostic, Engine, EngineContext, EngineResult } from "../types.js";
 import { detectOverAbstraction } from "./abstractions.js";
+import { detectBloodPatterns } from "./blood-patterns.js";
 import { detectTrivialComments } from "./comments.js";
 import { detectCppPatterns } from "./cpp-patterns.js";
 import { detectCSharpPatterns } from "./csharp-patterns.js";
@@ -29,6 +30,7 @@ const DETECTORS: ((context: EngineContext) => Diagnostic[] | Promise<Diagnostic[
 	detectSwallowedExceptions,
 	detectDefensivePatterns,
 	detectOverAbstraction,
+	detectBloodPatterns,
 	detectDeadPatterns,
 	detectUnusedImports,
 	detectNarrativeComments,

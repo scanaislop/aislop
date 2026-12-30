@@ -1,0 +1,12 @@
+namespace sample
+
+pub fn inc(value: i32) -> i32 { value + 1 }
+priv fn pass(value: i32) -> i32 { return inc(value) }
+priv fn unfinished() {}
+// TODO: add bounds tests
+pub fn message() -> str {
+    r##"not code:
+    fn fake() {}
+    // TODO: ignored
+    "##
+}

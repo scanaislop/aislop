@@ -7,6 +7,7 @@ export type Language =
 	| "python"
 	| "go"
 	| "rust"
+	| "blood"
 	| "java"
 	| "scala"
 	| "ruby"
@@ -63,6 +64,7 @@ const EXTENSION_LANGUAGES: Record<string, Language> = {
 	".pyi": "python",
 	".go": "go",
 	".rs": "rust",
+	".blood": "blood",
 	".rb": "ruby",
 	".java": "java",
 	".scala": "scala",

@@ -1,3 +1,4 @@
+import { maskBlood } from "./source-masker-blood.js";
 import { maskCSharp, maskCStyle } from "./source-masker-cstyle.js";
 import { maskJava } from "./source-masker-java.js";
 import { maskRust } from "./source-masker-rust.js";
@@ -6,7 +7,7 @@ import { maskSimple } from "./source-masker-simple.js";
 import { consumeQuotedString } from "./string-literals.js";
 
 type LangFamily =
-	"js" | "py" | "rb" | "php" | "csharp" | "java" | "scala" | "cstyle" | "rust" | "none";
+	"js" | "py" | "rb" | "php" | "csharp" | "java" | "scala" | "cstyle" | "rust" | "blood" | "none";
 
 const JS_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const PY_EXTS = new Set([".py"]);
@@ -38,6 +39,7 @@ const familyForExt = (ext: string): LangFamily => {
 	if (CPP_EXTS.has(ext)) return "cstyle";
 	if (C_STYLE_COMMENT_EXTS.has(ext)) return "cstyle";
 	if (RUST_EXTS.has(ext)) return "rust";
+	if (ext === ".blood") return "blood";
 	return "none";
 };
 
@@ -48,6 +50,7 @@ const FULLY_MASKED_FAMILIES = new Set<LangFamily>([
 	"java",
 	"cstyle",
 	"rust",
+	"blood",
 	"scala",
 ]);
 
@@ -63,6 +66,7 @@ export const maskStringsAndComments = (content: string, ext: string): string => 
 	if (family === "scala") return maskScala(content, true);
 	if (family === "cstyle") return maskCStyle(content, true);
 	if (family === "rust") return maskRust(content, true);
+	if (family === "blood") return maskBlood(content, "both");
 	return maskSimple(content, family, true);
 };
 
@@ -76,6 +80,7 @@ export const maskComments = (content: string, ext: string): string => {
 	if (family === "scala") return maskScala(content, false);
 	if (family === "cstyle") return maskCStyle(content, false);
 	if (family === "rust") return maskRust(content, false);
+	if (family === "blood") return maskBlood(content, "comments");
 	return maskSimple(content, family, false);
 };
 
