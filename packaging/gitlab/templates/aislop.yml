@@ -7,4 +7,4 @@ aislop:
   stage: $[[ inputs.stage ]]
   image: node:22-bookworm
   script:
-    - npx --yes --package=aislop@0.26.0 -- aislop ci .
+    - npx --yes --package=aislop@0.26.1 -- aislop ci .
