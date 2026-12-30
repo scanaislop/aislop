@@ -35,3 +35,18 @@ describe("hook nudge gating", () => {
 		expect(buildHookNudge(ctx({ isTty: false }))).toBeNull();
 	});
 });
+
+it.each(["bunx", "npx"])("keeps %s scans repeatable without a global install", (runner) => {
+	const invocation = `${runner} aislop@latest`;
+	const hint = buildHookNudge(ctx({ invocation, gitRoot: true }));
+	expect(hint).toContain(`${invocation} scan --staged`);
+	expect(hint).not.toContain("install");
+	expect(buildHookNudge(ctx({ invocation, gitRoot: true, isCi: true }))).toBeNull();
+	expect(buildHookNudge(ctx({ invocation, gitRoot: true, installedAgentCount: 1 }))).toBeNull();
+});
+
+it("uses Bun outside a Git checkout without suggesting a staged scan", () => {
+	const hint = buildHookNudge(ctx({ invocation: "bunx aislop@latest" }));
+	expect(hint).toContain("bun add -g aislop && aislop hook install");
+	expect(hint).not.toContain("--staged");
+});
