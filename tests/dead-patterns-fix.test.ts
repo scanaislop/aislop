@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { detectConsoleLeftovers } from "../src/engines/ai-slop/dead-pattern-console.js";
 import { fixDeadPatterns } from "../src/engines/ai-slop/dead-patterns-fix.js";
 import type { EngineContext } from "../src/engines/types.js";
 
@@ -427,6 +428,30 @@ describe("fixDeadPatterns: surrounding code is preserved", () => {
 		await fixDeadPatterns(makeContext([file]));
 		return readFile(name);
 	};
+
+	it.each([
+		"await save()",
+		"save()",
+		"count++",
+		"value = next",
+		"{ result: save() }",
+		"...items",
+		"new Job()",
+		"obj.value",
+		"`result: ${save()}`",
+	])("reports but preserves console arguments with possible effects: %s", async (arg) => {
+		const lines = [
+			"export async function run() {",
+			`  console.log(${arg});`,
+			"  return true;",
+			"}",
+		];
+		const source = lines.join("\n");
+		expect(detectConsoleLeftovers(source, "app.ts", ".ts")).toMatchObject([
+			{ line: 2, fixable: false },
+		]);
+		expect(await fixSource(lines)).toBe(source);
+	});
 
 	it.each([
 		['console.log("smile :(");'],
