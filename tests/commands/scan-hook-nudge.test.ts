@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildHookNudge, shouldShowHookNudge } from "../../src/commands/scan-hook-nudge.js";
 
 const ctx = (overrides: Partial<Parameters<typeof shouldShowHookNudge>[0]> = {}) => ({
+	directory: process.cwd(),
 	installedAgentCount: 0,
 	isTty: true,
 	isCi: false,
@@ -49,4 +50,11 @@ it("uses Bun outside a Git checkout without suggesting a staged scan", () => {
 	const hint = buildHookNudge(ctx({ invocation: "bunx aislop@latest" }));
 	expect(hint).toContain("bun add -g aislop && aislop hook install");
 	expect(hint).not.toContain("--staged");
+});
+
+it.each(["npx", "bunx"])("does not point %s at the wrong checkout", (runner) => {
+	const invocation = `${runner} aislop@latest`;
+	const target = ctx({ invocation, gitRoot: true, directory: "../other checkout" });
+	expect(buildHookNudge(target)).toBeNull();
+	expect(buildHookNudge({ ...target, directory: "./" })).toContain("scan --staged");
 });

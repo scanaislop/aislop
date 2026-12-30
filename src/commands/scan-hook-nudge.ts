@@ -1,4 +1,7 @@
+import path from "node:path";
+
 interface HookNudgeContext {
+	directory: string;
 	installedAgentCount: number;
 	isTty: boolean;
 	isCi: boolean;
@@ -7,7 +10,10 @@ interface HookNudgeContext {
 }
 
 export const shouldShowHookNudge = (ctx: HookNudgeContext): boolean =>
-	ctx.isTty && !ctx.isCi && ctx.installedAgentCount === 0;
+	ctx.isTty &&
+	!ctx.isCi &&
+	ctx.installedAgentCount === 0 &&
+	path.relative(process.cwd(), ctx.directory) === "";
 
 export const buildHookNudge = (ctx: HookNudgeContext): string | null => {
 	if (!shouldShowHookNudge(ctx)) return null;

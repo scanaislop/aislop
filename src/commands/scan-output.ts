@@ -55,6 +55,7 @@ const writeHookNudge = (resolvedDir: string): void => {
 	const isCi = isCiEnv();
 	if (!isTty || isCi) return;
 	const nudge = buildHookNudge({
+		directory: resolvedDir,
 		gitRoot: fs.existsSync(path.join(resolvedDir, ".git")),
 		installedAgentCount: detectAislopHooks({ home: os.homedir(), cwd: resolvedDir }).length,
 		isTty,
