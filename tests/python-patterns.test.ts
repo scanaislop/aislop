@@ -231,11 +231,7 @@ describe("python: mutable-default-arg", () => {
 	it("does NOT flag a wrapped keyword argument after a string containing a close parenthesis", async () => {
 		writeFile(
 			"src/string_close_paren.py",
-			[
-				'def g(payload: dict = Body(sep=")", default={})):',
-				"    return payload",
-				"",
-			].join("\n"),
+			['def g(payload: dict = Body(sep=")", default={})):', "    return payload", ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-mutable-default");
@@ -303,13 +299,7 @@ describe("python: mutable-default-arg", () => {
 	it("still flags a bare default when a trailing comment in the signature contains a parenthesis", async () => {
 		writeFile(
 			"src/comment_paren.py",
-			[
-				"def handler(  # builds ( tuples",
-				"    seen=[],",
-				"):",
-				"    return seen",
-				"",
-			].join("\n"),
+			["def handler(  # builds ( tuples", "    seen=[],", "):", "    return seen", ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-mutable-default");
@@ -434,12 +424,7 @@ describe("python: print-debug", () => {
 	it("does NOT flag print-shaped lines inside an assigned triple-quoted template string", async () => {
 		writeFile(
 			"src/template.py",
-			[
-				'SCRIPT_TEMPLATE = """',
-				"print('hello from the generated script')",
-				'"""',
-				"",
-			].join("\n"),
+			['SCRIPT_TEMPLATE = """', "print('hello from the generated script')", '"""', ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-print-debug");
@@ -777,5 +762,59 @@ it("compares simple requirements only within the selected file", () => {
 			filePath: "requirements.txt",
 			fixable: false,
 		},
+	]);
+});
+
+it("distinguishes JSON receipts and multiline diagnostics from debug prints", async () => {
+	writeFile(
+		"commands.py",
+		[
+			"import sys, json",
+			"def emit_receipt():",
+			`    print('{"deleted": 1}')`,
+			"    print(json.dumps({'deleted': 1}))",
+			"    print(",
+			"        'error: input rejected)',  # )",
+			"        file=sys.stderr,",
+			"    )",
+			"    print('DEBUG: reached the transformation')",
+			"    print('{invalid}')",
+			"    print('debug, file=sys.stderr)')",
+			"    print(format_message(value, file=sys.stderr))",
+			"    print(json.dumps(data), 'DEBUG')",
+		].join("\n"),
+	);
+	const findings = await detectPythonPatterns(buildContext());
+	expect(
+		findings.filter((d) => d.rule === "ai-slop/python-print-debug").map((d) => d.line),
+	).toEqual([9, 10, 11, 12, 13]);
+});
+
+it("keeps debug output visible in command modules and recognizes local stream bindings", async () => {
+	writeFile("src/cli_commands/run.py", "print('ready')\nprint('DEBUG: leftover')\n");
+	writeFile(
+		"src/worker.py",
+		[
+			"def emit(out):",
+			"    out = out or sys.stdout",
+			"    print('ready', file=out)",
+			"    print('DEBUG: raw', file=out)",
+			"    out = buffer",
+			"    print('value', file=out)",
+			"def run(out):",
+			"    print('value', file=out)",
+		].join("\n"),
+	);
+	const diagnostics = await detectPythonPatterns(buildContext());
+	expect(
+		diagnostics
+			.filter((d) => d.rule === "ai-slop/python-print-debug")
+			.map((d) => [d.filePath, d.line])
+			.sort(),
+	).toEqual([
+		["src/cli_commands/run.py", 2],
+		["src/worker.py", 4],
+		["src/worker.py", 6],
+		["src/worker.py", 8],
 	]);
 });

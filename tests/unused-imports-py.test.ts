@@ -112,3 +112,29 @@ it("checks sibling consumers before calling a package export unused", async () =
 		{ message: "Imported symbol 'spare' is never used", fixable: false },
 	]);
 });
+
+it("preserves prose, explicit re-exports and suppressed imports during fix", async () => {
+	const keep = [
+		'"""Both public',
+		"import paths provide the same receipt writer.",
+		'"""',
+		"from commands import emit_receipt  # noqa: F401 - public re-export",
+		"import optional  # noqa: E402, F401",
+		"import plugin  # noqa",
+	].join("\n");
+	const file = write("facade.py", `${keep}\nimport os  # noqa: E402\n`);
+	const context = makeContext([file]);
+	expect((await detectUnusedImports(context)).map((d) => d.line)).toEqual([7]);
+	await fixUnusedImports(context);
+	expect(fs.readFileSync(file, "utf8").trim()).toBe(keep);
+});
+
+it("only honors file-wide directives outside Python strings that suppress F401", async () => {
+	const facade = write("service.py", "# ruff: noqa: F401\nfrom commands import emit\n");
+	const code = write(
+		"worker.py",
+		'"""Example\n# ruff: noqa: F401\n"""\n# ruff: noqa: E402\nimport os\n',
+	);
+	const context = makeContext([facade, code]);
+	expect(await detectUnusedImports(context)).toMatchObject([{ filePath: "worker.py", line: 5 }]);
+});

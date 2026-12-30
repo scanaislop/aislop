@@ -1,6 +1,7 @@
 export const PYTHON_IMPORT_TO_PIP: Record<string, string[]> = {
 	yaml: ["pyyaml"],
 	PIL: ["pillow"],
+	oxmsg: ["python-oxmsg"],
 	dateutil: ["python-dateutil"],
 	cv2: ["opencv-python", "opencv-python-headless", "opencv-contrib-python"],
 	sklearn: ["scikit-learn"],
