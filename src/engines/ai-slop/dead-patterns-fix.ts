@@ -101,7 +101,8 @@ const fixFileDeadPatterns = (
 			if (skipConsole) continue;
 			const statement = consoleStatements.get(entry.line);
 
-			if (shouldUpgradeToError(statement?.text ?? lines[index])) {
+			if (!statement?.removableLines) continue;
+			if (shouldUpgradeToError(statement.text)) {
 				lineReplacements.set(
 					entry.line,
 					lines[index].replace(
@@ -109,7 +110,7 @@ const fixFileDeadPatterns = (
 						"console.error(",
 					),
 				);
-			} else if (statement?.removableLines) {
+			} else {
 				consoleSpans.push(new Set(statement.removableLines));
 			}
 		} else {

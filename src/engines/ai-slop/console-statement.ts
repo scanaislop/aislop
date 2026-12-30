@@ -21,6 +21,34 @@ const isInStatementList = (node: ts.Statement): boolean =>
 	ts.isModuleBlock(node.parent) ||
 	ts.isCaseOrDefaultClause(node.parent);
 
+const safeToDiscard = (arg: ts.Expression): boolean => {
+	if (ts.isIdentifier(arg) || ts.isLiteralExpression(arg)) return true;
+	if (ts.isTemplateExpression(arg))
+		return arg.templateSpans.every((span) => safeToDiscard(span.expression));
+	if (ts.isArrayLiteralExpression(arg)) return arg.elements.every(safeToDiscard);
+	if (ts.isObjectLiteralExpression(arg)) {
+		return arg.properties.every(
+			(prop) =>
+				ts.isShorthandPropertyAssignment(prop) ||
+				(ts.isPropertyAssignment(prop) &&
+					!ts.isComputedPropertyName(prop.name) &&
+					safeToDiscard(prop.initializer)),
+		);
+	}
+	if (ts.isCallExpression(arg) && ts.isPropertyAccessExpression(arg.expression)) {
+		return (
+			ts.isRegularExpressionLiteral(arg.expression.expression) &&
+			arg.expression.name.text === "test" &&
+			arg.arguments.every(safeToDiscard)
+		);
+	}
+	return [
+		ts.SyntaxKind.TrueKeyword,
+		ts.SyntaxKind.FalseKeyword,
+		ts.SyntaxKind.NullKeyword,
+	].includes(arg.kind);
+};
+
 export const findConsoleStatements = (
 	filePath: string,
 	content: string,
@@ -30,6 +58,8 @@ export const findConsoleStatements = (
 	const statements = new Map<number, ConsoleStatement>();
 
 	const removableLines = (node: ts.ExpressionStatement): number[] | null => {
+		if (!ts.isCallExpression(node.expression) || !node.expression.arguments.every(safeToDiscard))
+			return null;
 		const start = source.getLineAndCharacterOfPosition(node.getStart(source));
 		const end = source.getLineAndCharacterOfPosition(node.end);
 		const before = lines[start.line].slice(0, start.character);

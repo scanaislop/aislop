@@ -1,4 +1,5 @@
 import type { Diagnostic } from "../types.js";
+import { findConsoleStatements } from "./console-statement.js";
 import { slop } from "./dead-pattern-diagnostic.js";
 import { JS_EXTENSIONS } from "./dead-pattern-languages.js";
 import { isNonProductionPath } from "./non-production-paths.js";
@@ -39,6 +40,7 @@ export const detectConsoleLeftovers = (
 	if (ENTRYPOINT_GUARD_PATTERN.test(content)) return [];
 
 	const diagnostics: Diagnostic[] = [];
+	let statements: ReturnType<typeof findConsoleStatements> | undefined;
 	const lines = content.split("\n");
 
 	for (let i = 0; i < lines.length; i++) {
@@ -46,6 +48,7 @@ export const detectConsoleLeftovers = (
 		if (trimmed.startsWith("//") || trimmed.startsWith("*")) continue;
 
 		if (shouldFlagConsoleCall(trimmed)) {
+			statements ??= findConsoleStatements(relativePath, content);
 			diagnostics.push(
 				slop(
 					relativePath,
@@ -54,7 +57,7 @@ export const detectConsoleLeftovers = (
 					"warning",
 					"console.log/debug/info statement left in production code",
 					"Remove debugging console statements or replace with a proper logger",
-					true,
+					Boolean(statements.get(i + 1)?.removableLines),
 				),
 			);
 		}
