@@ -12,6 +12,7 @@ const SOURCE_EXTENSIONS = new Set([
 	".py",
 	".go",
 	".rs",
+	".blood",
 	".rb",
 	".java",
 	".scala",
@@ -125,6 +126,7 @@ const TEST_FILE_PATTERNS = [
 	/(?:^|\/).*\.stor(?:y|ies)\.[^/]+$/i,
 	/(?:^|\/)test_[^/]+\.(?:py|rb|php|js|jsx|d\.ts|ts|tsx|java)$/i,
 	/(?:^|\/)[^/]+_test\.(?:py|go|rb|php|js|jsx|d\.ts|ts|tsx|java)$/i,
+	/(?:^|\/)(?:[^/]+_)?tests\.blood$/i,
 	// C#: *Tests.cs / *Test.cs / *.Tests.cs, or anything under a Tests/ dir
 	/(?:^|\/)[^/]+Tests?\.cs$/i,
 	/(?:^|\/)[^/]+\.Tests?\.cs$/i,

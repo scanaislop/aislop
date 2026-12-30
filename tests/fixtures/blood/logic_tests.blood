@@ -1,0 +1,6 @@
+namespace sample.tests
+
+test "arithmetic" {
+    assert 1i32 + 1 == 2
+    assert sample.inc(3) == 4
+}

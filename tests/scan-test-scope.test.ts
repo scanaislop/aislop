@@ -41,6 +41,7 @@ const runJsonScan = (config: AislopConfig) =>
 	});
 
 interface ScanJsonReport {
+	diagnostics: { filePath: string; line: number; rule: string; fixable: boolean }[];
 	score: number | null;
 	scoreable: boolean;
 	coverage: {
@@ -78,6 +79,31 @@ describe("test scan scope", () => {
 			findingCount: 1,
 			warningCount: 1,
 		});
+	});
+
+	it("keeps Blood findings alongside a JavaScript host and respects --include in both directions", async () => {
+		const fixture = path.join(import.meta.dirname, "fixtures", "blood");
+		fs.cpSync(fixture, path.join(tmpDir, "core"), { recursive: true });
+		const findings = async (include: string[] = []) => {
+			await runJsonScan(buildConfig(include));
+			const { diagnostics } = readJsonReport();
+			for (const d of diagnostics) {
+				if (d.filePath.endsWith(".blood")) expect(d.fixable).toBe(false);
+			}
+			return diagnostics.map((d) => `${d.filePath}:${d.line}:${d.rule}`).sort();
+		};
+		const blood = [
+			"core/logic.blood:4:ai-slop/thin-wrapper",
+			"core/logic.blood:5:ai-slop/empty-function",
+			"core/logic.blood:6:ai-slop/todo-stub",
+			"core/logic_tests.blood:4:ai-slop/tautological-test",
+		];
+		await expect(findings()).resolves.toEqual(blood);
+		writeFile("web/host.js", "export function obsolete() {}\n");
+		const js = ["web/host.js:1:ai-slop/empty-function"];
+		await expect(findings()).resolves.toEqual([...blood, ...js]);
+		await expect(findings(["core"])).resolves.toEqual(blood);
+		await expect(findings(["web"])).resolves.toEqual(js);
 	});
 
 	it("keeps test findings inside an explicit include scope", async () => {

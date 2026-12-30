@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Diagnostic, EngineResult } from "../engines/types.js";
+import { maskBlood } from "./source-masker-blood.js";
 
 // Directives are only honored when they appear in an actual comment segment.
 // Inline comments are found by scanning outside common string literal delimiters
@@ -106,7 +107,10 @@ export const applySuppressions = (
 		const absolute = path.isAbsolute(filePath) ? filePath : path.join(rootDirectory, filePath);
 		let parsed: FileDirectives | null = null;
 		try {
-			parsed = parseFileDirectives(fs.readFileSync(absolute, "utf-8"));
+			const content = fs.readFileSync(absolute, "utf-8");
+			parsed = parseFileDirectives(
+				absolute.endsWith(".blood") ? maskBlood(content, "strings") : content,
+			);
 		} catch {
 			parsed = null;
 		}

@@ -32,7 +32,7 @@ export interface ToolDecision {
 
 const primaryLanguage = (langs: Language[]): Language | null => {
 	// Prefer explicit ordering: JS/TS -> Python -> Go -> Rust -> Ruby -> PHP -> Java
-	// -> C# -> C/C++. Every language has to appear here or a mixed project falls
+	// -> Scala -> C# -> C/C++ -> Blood. Every language has to appear here or a mixed project falls
 	// through to the bare "mixed" label with no headline language.
 	const order: Language[] = [
 		"typescript",
@@ -46,6 +46,7 @@ const primaryLanguage = (langs: Language[]): Language | null => {
 		"scala",
 		"csharp",
 		"cpp",
+		"blood",
 	];
 	for (const lang of order) {
 		if (langs.includes(lang)) return lang;

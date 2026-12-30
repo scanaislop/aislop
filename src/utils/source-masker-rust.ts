@@ -24,7 +24,7 @@ interface RawString {
 }
 
 // `r"..."`, `r#"..."#`, `br#"..."#`, `cr"..."` starting at `i`.
-const rawStringAt = (content: string, i: number): RawString | null => {
+export const rawStringAt = (content: string, i: number): RawString | null => {
 	let k = i;
 	if (content[k] === "b" || content[k] === "c") k++;
 	if (content[k] !== "r") return null;

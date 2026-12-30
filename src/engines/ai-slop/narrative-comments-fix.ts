@@ -10,6 +10,7 @@ export const fixNarrativeComments = async (context: EngineContext): Promise<void
 
 	const byFile = new Map<string, Diagnostic[]>();
 	for (const d of diagnostics) {
+		if (!d.fixable) continue;
 		const abs = d.filePath.startsWith("/") ? d.filePath : `${context.rootDirectory}/${d.filePath}`;
 		const list = byFile.get(abs) ?? [];
 		list.push(d);

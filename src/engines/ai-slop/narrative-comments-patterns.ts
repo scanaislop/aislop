@@ -110,6 +110,7 @@ export const SUPPORTED_EXTS = new Set([
 	".py",
 	".go",
 	".rs",
+	".blood",
 	".rb",
 	".java",
 	".scala",
@@ -125,6 +126,8 @@ export const TS_MEMBER_DECL_START =
 	/^\s*(?:readonly\s+|static\s+|public\s+|private\s+|protected\s+|abstract\s+|override\s+)*[\w$]+\??\s*:/;
 export const PY_DECL_START = /^\s*(async\s+def|def|class)\s+/;
 export const GO_DECL_START = /^\s*(func|type|var|const|import)\b/;
+export const BLOOD_DECL_START =
+	/^\s*(?:(?:pub|priv)\s+)?(?:fn|struct|enum|trait|service|impl|const|type)\s+/;
 export const RUST_DECL_START =
 	/^\s*(pub\s+)?(async\s+)?(fn|struct|enum|trait|impl|const|static|type|mod)\s+/;
 export const RUBY_DECL_START = /^\s*(class|module|def)\s+/;
