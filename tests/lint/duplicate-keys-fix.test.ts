@@ -75,12 +75,16 @@ describe("duplicate object keys", () => {
 	});
 
 	it.each([
+		["a spread between overrides", "x: 1, ...defaults, x: 2"],
+		["a computed key between overrides", "x: 1, [observed]: 3, x: 2"],
+		["a computed method between overrides", "x: 1, [observed]() {}, x: 2"],
 		["a getter and setter pair", "get x() { return 9; }, x: 1, set x(v) {}"],
 		["a value read from a name", "x: observed, x: 2"],
 		["a moved value that runs code", "x: 1, y: next(), x: next()"],
 	])("leaves %s", async (_name, properties) => {
 		const lines = [
 			"const observed = Math.random();",
+			"export const defaults = { x: 3 };",
 			"const next = () => observed;",
 			`export const a = { ${properties} };`,
 			"export { next };",

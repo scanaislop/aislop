@@ -83,12 +83,18 @@ const editsForKey = (
 	const values = matches.filter(ts.isPropertyAssignment);
 	const inert = values.filter((property) => isInert(property.initializer));
 	const last = matches[matches.length - 1];
-	const adjacent = siblings.indexOf(last) - siblings.indexOf(matches[0]) === matches.length - 1;
+	const start = siblings.indexOf(matches[0]);
+	const end = siblings.indexOf(last);
+	const adjacent = end - start === matches.length - 1;
 	// The last value is the one that takes effect, so earlier ones go.
 	if (adjacent) return inert.filter((property) => property !== last).map(remove);
 
 	// The key keeps its first position in the object, so the last value moves there.
 	if (inert.length !== matches.length) return [];
+	// A spread or computed property could overwrite the key if its final value moves earlier.
+	for (let i = start + 1; i < end; i++) {
+		if (keyOf(siblings[i]) === null) return [];
+	}
 	const first = inert[0].initializer;
 	const effective = inert[inert.length - 1].initializer;
 	return [
