@@ -15,6 +15,7 @@ const SAFE_PROPERTY_NAMES: ReadonlySet<string> = new Set([
 	"lang_python",
 	"lang_java",
 	"file_count_bucket",
+	"scan_scope",
 
 	"exit_code",
 	"duration_ms",
@@ -100,7 +101,9 @@ export const redactProperties = (props: Record<string, unknown>): RedactionResul
 	const dropped: string[] = [];
 	for (const [key, value] of Object.entries(props)) {
 		if (value === undefined) continue;
-		if (SAFE_PROPERTY_NAMES.has(key)) {
+		const validScope =
+			key !== "scan_scope" || value === "full" || value === "changes" || value === "staged";
+		if (SAFE_PROPERTY_NAMES.has(key) && validScope) {
 			clean[key] = value;
 		} else {
 			dropped.push(key);

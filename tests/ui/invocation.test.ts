@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { detectInvocation } from "../../src/ui/invocation.js";
 
 describe("detectInvocation", () => {
@@ -17,4 +17,13 @@ describe("detectInvocation", () => {
 		process.argv[1] = "/usr/local/lib/node_modules/aislop/dist/cli.js";
 		expect(detectInvocation()).toBe("aislop");
 	});
+});
+
+it.each(["npx", "bunx"])("keeps %s commands when the runner reuses a binary", (runner) => {
+	vi.stubEnv("npm_lifecycle_event", runner);
+	try {
+		expect(detectInvocation()).toBe(`${runner} aislop@latest`);
+	} finally {
+		vi.unstubAllEnvs();
+	}
 });

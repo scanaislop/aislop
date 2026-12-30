@@ -1,6 +1,6 @@
 {
 	"name": "aislop",
-	"version": "0.26.0",
+	"version": "0.26.1",
 	"description": "Scan AI-generated code for dead imports, swallowed errors and other quality issues. Run locally or in CI and apply safe fixes across supported languages.",
 	"type": "module",
 	"bin": {

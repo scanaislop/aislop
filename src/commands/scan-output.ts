@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import type { AislopConfig } from "../config/index.js";
 import type { EngineResult } from "../engines/types.js";
 import { detectAislopHooks } from "../hooks/install/registry.js";
@@ -49,10 +51,14 @@ export const shouldShowShareHint = (ctx: ShareHintContext): boolean =>
 	ctx.printBrand;
 
 const writeHookNudge = (resolvedDir: string): void => {
+	const isTty = Boolean(process.stdout.isTTY);
+	const isCi = isCiEnv();
+	if (!isTty || isCi) return;
 	const nudge = buildHookNudge({
+		gitRoot: fs.existsSync(path.join(resolvedDir, ".git")),
 		installedAgentCount: detectAislopHooks({ home: os.homedir(), cwd: resolvedDir }).length,
-		isTty: Boolean(process.stdout.isTTY),
-		isCi: isCiEnv(),
+		isTty,
+		isCi,
 		invocation: detectInvocation(),
 	});
 	if (nudge) process.stdout.write(nudge);
@@ -143,5 +149,5 @@ export const writeHumanOutput = (input: ScanOutputInput): void => {
 		}),
 	);
 
-	if (options.command !== "ci" && options.printBrand !== false) writeHookNudge(resolvedDir);
+	if (isHistoryComparableScan(options) && options.printBrand !== false) writeHookNudge(resolvedDir);
 };

@@ -97,3 +97,18 @@ describe("redactProperties", () => {
 		expect(dropped.sort()).toEqual(["error_message", "stack"]);
 	});
 });
+
+it.each(["full", "changes", "staged"])("keeps only the %s scan scope label", (scope) => {
+	const { clean } = redactProperties({ scan_scope: scope, base: "private/branch" });
+	expect(clean).toEqual({ scan_scope: scope });
+});
+
+it("rejects a path or a Git ref passed as a scan scope", () => {
+	for (const scan_scope of [
+		"src/private.ts",
+		"origin/private",
+		{ kind: "changes", base: "branch" },
+	]) {
+		expect(redactProperties({ scan_scope }).clean).toEqual({});
+	}
+});

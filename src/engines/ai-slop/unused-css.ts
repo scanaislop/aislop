@@ -159,8 +159,7 @@ const isReferenced = (name: string, corpus: string): boolean => {
 const hasExtension = (filePath: string, extensions: Set<string>): boolean =>
 	extensions.has(path.extname(filePath).toLowerCase());
 
-// References come from the whole project, not just the scanned files: a stylesheet
-// changed on its own is still used by components the change did not touch.
+// Unchanged components can still reference a changed stylesheet.
 const collectReferenceCorpus = (files: string[]): string => {
 	const referenceChunks: string[] = [];
 
