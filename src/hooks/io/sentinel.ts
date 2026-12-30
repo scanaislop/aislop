@@ -33,3 +33,13 @@ export const upsertMarkdownFence = (
 	const joiner = existing.endsWith("\n") ? "" : "\n";
 	return { nextContent: `${existing}${joiner}\n${fenced}\n`, replaced: false };
 };
+
+export const removeMarkdownFence = (existing: string): string => {
+	const begin = existing.match(BEGIN_RE);
+	const end = existing.match(END_RE);
+	if (!begin || !end || (end.index ?? 0) < (begin.index ?? 0)) return existing;
+	// Install puts a blank line before the fence and a newline after it.
+	const before = existing.slice(0, begin.index).replace(/(\r?\n)\r?\n$/, "$1");
+	const after = existing.slice((end.index ?? 0) + end[0].length).replace(/^\r?\n/, "");
+	return `${before}${after}`;
+};

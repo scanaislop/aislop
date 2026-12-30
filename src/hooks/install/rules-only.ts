@@ -4,6 +4,7 @@ import { sentinelHash, upsertMarkdownFence } from "../io/sentinel.js";
 import {
 	applyContent,
 	applyRemoval,
+	applyRulesRemoval,
 	emptyResult,
 	type HookInstallOpts,
 	type HookInstallResult,
@@ -54,9 +55,7 @@ export const uninstallRulesOnly = (
 ): HookUninstallResult => {
 	const result: HookUninstallResult = { removed: [], skipped: [] };
 
-	const existing = readIfExists(paths.rules);
-	if (existing != null) applyRemoval(result, opts, paths.rules, null);
-	else result.skipped.push(paths.rules);
+	applyRulesRemoval(result, opts, paths.rules);
 
 	if (paths.host && paths.marker) {
 		const host = readIfExists(paths.host);

@@ -33,10 +33,18 @@ npm i -g aislop
 ## Develop
 
 ```bash
-npm install      # install dev deps (@types/vscode, typescript)
+npm ci
 npm run compile  # tsc -> out/extension.js
 ```
 
 Then press `F5` in VS Code to launch an Extension Development Host with the
 extension loaded. The build is fully self-contained: this package has its own
 `package.json` and `tsconfig.json` and is not part of the root aislop build.
+
+## Build a local VSIX
+
+After compiling, run `npx --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies` from this directory. In VS Code, choose **Extensions → Install from VSIX** and open a trusted workspace. Run **aislop: Scan Workspace** to verify the CLI path and diagnostics.
+
+### Check an installed build
+
+On macOS or Linux with the `code` launcher on PATH, set `VSCODE_EXECUTABLE` to the application executable. Run `sh test/smoke.sh /path/to/extension.vsix /absolute/path/to/aislop`. The test uses a disposable profile and fixture to check workspace diagnostics and clearing on save.

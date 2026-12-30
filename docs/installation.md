@@ -42,12 +42,14 @@ npm install -g aislop
 aislop scan
 ```
 
-## Install from GitHub Packages
+## GitHub Packages
 
-The package is also published as `@scanaislop/aislop` on GitHub Packages:
+Install [@scanaislop/aislop](https://github.com/scanaislop/aislop/pkgs/npm/aislop) from the GitHub registry. Use your GitHub username and a classic personal access token with `read:packages` at the password prompt. Keep the token out of the repository. Only the `@scanaislop` scope uses GitHub Packages.
 
 ```bash
-npm install --save-dev @scanaislop/aislop --registry=https://npm.pkg.github.com
+npm login --scope=@scanaislop --registry=https://npm.pkg.github.com --auth-type=legacy
+npm install --save-dev @scanaislop/aislop
+npx --no-install aislop scan
 ```
 
 ## Install with Homebrew
@@ -164,3 +166,29 @@ Run `aislop doctor` to see what is available on your system.
 ### Optional JVM security tools
 
 With JDK 21+ on PATH, run `aislop-tools --jvm-security` to download pinned, checksum-verified SpotBugs, find-sec-bugs, and OWASP Dependency-Check distributions. These analyzers support compiled Java and Scala projects. Live execution is opt-in; see [JVM analysis](jvm-analysis.md).
+
+## Local container
+
+From a checkout of this repository, build the image once. It installs the pinned npm release, not unpublished changes in your checkout. The default user is non-root. Give it read access to the project.
+
+```bash
+docker build -t aislop:local packaging/container
+docker run --rm --network none -v "$PWD:/workspace:ro" aislop:local scan .
+```
+
+This runs local checks only. Network-dependent audits and optional language tools may be unavailable. To apply fixes, use a writable mount in a trusted checkout and replace `scan .` with `fix .`. Review the diff afterwards.
+
+## GitLab CI/CD
+
+Copy [the component](../packaging/gitlab/templates/aislop.yml) to `.gitlab/aislop.yml` in your project. Include it in `.gitlab-ci.yml` on GitLab versions supporting CI/CD inputs. The runner needs access to npm.
+
+```yaml
+include:
+  - local: .gitlab/aislop.yml
+    inputs:
+      stage: test
+```
+
+## JetBrains IDEs
+
+Install the CLI globally. Under **Settings → Tools → External Tools**, add a tool named `aislop`. Set **Program** to the absolute path of the installed executable, **Arguments** to `scan .` and **Working directory** to `$ProjectFileDir$`. Run it from **Tools → External Tools** to view the report in the console.

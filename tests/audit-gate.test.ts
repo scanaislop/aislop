@@ -106,6 +106,10 @@ describe("runDependencyAudit: Python dependency-manifest gate", () => {
 	});
 });
 
+// govulncheck prints one indented JSON object after another.
+const govulncheckStream = (messages: object[]): string =>
+	messages.map((message) => `${JSON.stringify(message, null, 2)}\n`).join("");
+
 describe("external ecosystem audit payloads", () => {
 	beforeEach(() => {
 		runSubprocess.mockReset();
@@ -126,14 +130,44 @@ describe("external ecosystem audit payloads", () => {
 				exitCode: 1,
 			})
 			.mockResolvedValueOnce({
-				stdout: `${JSON.stringify({ vulnerability: { id: "GO-1", details: "unsafe" } })}\n`,
+				stdout: govulncheckStream([
+					{ finding: { osv: "GO-1", trace: [{ module: "example.com/m", function: "Run" }] } },
+				]),
 				stderr: "",
-				exitCode: 1,
+				exitCode: 0,
 			});
 
 		await expect(runPipAudit("/repo", 1000)).resolves.toHaveLength(1);
 		await expect(runCargoAudit("/repo", 1000)).resolves.toHaveLength(1);
 		await expect(runGovulncheck("/repo", 1000)).resolves.toHaveLength(1);
+	});
+
+	it("reports each called Go vulnerability once with upgrade advice", async () => {
+		const text = { module: "golang.org/x/text", version: "v0.3.5" };
+		const parse = { ...text, package: "golang.org/x/text/language", function: "Parse" };
+		runSubprocess.mockResolvedValueOnce({
+			stdout: govulncheckStream([
+				{ config: { protocol_version: "v1.0.0", scanner_name: "govulncheck" } },
+				{ osv: { id: "GO-2021-0113", summary: "Out-of-bounds read", details: "a { brace" } },
+				{ osv: { id: "GO-2022-1059", summary: "Denial of service" } },
+				{ progress: { message: "Checking the code against the vulnerabilities..." } },
+				{ finding: { osv: "GO-2021-0113", fixed_version: "v0.3.7", trace: [text] } },
+				{ finding: { osv: "GO-2022-1059", fixed_version: "v0.3.8", trace: [text] } },
+				{ finding: { osv: "GO-2021-0113", fixed_version: "v0.3.7", trace: [parse] } },
+				{ finding: { osv: "GO-2021-0113", fixed_version: "v0.3.7", trace: [parse, text] } },
+			]),
+			stderr: "",
+			exitCode: 0,
+		});
+
+		const diagnostics = await runGovulncheck("/repo", 1000);
+
+		expect(diagnostics).toHaveLength(1);
+		expect(diagnostics[0]).toMatchObject({
+			filePath: "go.mod",
+			message: "Go vulnerability: GO-2021-0113",
+			help: "Out-of-bounds read. Upgrade golang.org/x/text to v0.3.7 or later.",
+		});
 	});
 
 	it("ignores malformed top-level and nested values", async () => {
@@ -157,7 +191,11 @@ describe("external ecosystem audit payloads", () => {
 				exitCode: 1,
 			})
 			.mockResolvedValueOnce({
-				stdout: `[1]\n${JSON.stringify({ vulnerability: [] })}\n${JSON.stringify({ vulnerability: { id: 42 } })}\n`,
+				stdout: `[1]\n${govulncheckStream([
+					{ finding: [] },
+					{ finding: { osv: 42, trace: [{ function: "Run" }] } },
+					{ finding: { osv: "GO-1", trace: "invalid" } },
+				])}{ "finding": `,
 				stderr: "",
 				exitCode: 1,
 			});

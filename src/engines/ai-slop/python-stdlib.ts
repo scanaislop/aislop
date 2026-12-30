@@ -73,6 +73,7 @@ export const PYTHON_STDLIB = new Set([
 	"mmap",
 	"multiprocessing",
 	"msvcrt",
+	"ntpath",
 	"numbers",
 	"operator",
 	"os",

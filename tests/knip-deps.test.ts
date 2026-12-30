@@ -40,6 +40,34 @@ describe("fixUnusedDependencies", () => {
 		const result = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
 		expect(result).toEqual(original);
 	});
+
+	it("keeps a root dependency that only a workspace package leaves unused", async () => {
+		const writeJson = (relative: string, value: unknown) => {
+			const target = path.join(tmpDir, relative);
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			fs.writeFileSync(target, JSON.stringify(value));
+		};
+		const app = { name: "app", version: "1.0.0", dependencies: { "used-by-root": "1.0.0" } };
+		writeJson("package.json", {
+			name: "root",
+			version: "1.0.0",
+			type: "module",
+			main: "index.js",
+			workspaces: ["packages/*"],
+			dependencies: { "used-by-root": "1.0.0", "unused-in-root": "1.0.0" },
+		});
+		writeJson("packages/app/package.json", app);
+		fs.writeFileSync(path.join(tmpDir, "index.js"), 'import "used-by-root";\n');
+		fs.writeFileSync(path.join(tmpDir, "packages/app/index.js"), "export {};\n");
+
+		const fixUnusedDependencies = await loadFix();
+		await fixUnusedDependencies(tmpDir, "always");
+
+		const read = (relative: string) =>
+			JSON.parse(fs.readFileSync(path.join(tmpDir, relative), "utf-8"));
+		expect(read("package.json").dependencies).toEqual({ "used-by-root": "1.0.0" });
+		expect(read("packages/app/package.json")).toEqual(app);
+	});
 });
 
 describe("knip dependency diagnostic shape", () => {
@@ -68,7 +96,10 @@ describe("runKnip", () => {
 		const workspaceRoot = tmpDir;
 		const packageRoot = path.join(workspaceRoot, "packages", "app");
 		fs.mkdirSync(packageRoot, { recursive: true });
-		fs.writeFileSync(path.join(workspaceRoot, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+		fs.writeFileSync(
+			path.join(workspaceRoot, "pnpm-workspace.yaml"),
+			"packages:\n  - packages/*\n",
+		);
 		fs.writeFileSync(
 			path.join(packageRoot, "package.json"),
 			JSON.stringify({

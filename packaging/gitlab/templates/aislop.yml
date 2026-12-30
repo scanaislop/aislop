@@ -1,0 +1,10 @@
+spec:
+  inputs:
+    stage:
+      default: test
+---
+aislop:
+  stage: $[[ inputs.stage ]]
+  image: node:22-bookworm
+  script:
+    - npx --yes --package=aislop@0.25.1 -- aislop ci .

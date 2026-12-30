@@ -95,6 +95,8 @@ Use `--changes --base origin/<target>` to gate a pull request on only the files 
 | `--changes` | Only fix changed files (defaults to diffing `HEAD`) |
 | `--base <ref>` | Diff base for `--changes`, e.g. `origin/main` (default `HEAD`) |
 | `--staged` | Only fix staged files |
+| `--include <patterns>` | Only fix comma-separated or repeated paths |
+| `--exclude <patterns>` | Leave comma-separated or repeated paths untouched |
 | `-p, --prompt` | Print an agent-ready prompt for remaining issues |
 | `--run-checks` | Explicitly enable configured `fix.checks` commands for this invocation |
 | `--check <command>` | Opt-in shell command run after fixes. Repeat for more commands. Enabled config `fix.checks` run first, then these flags in the order given. A failure or timeout rolls back only files this fix changed and exits non-zero. |
@@ -240,6 +242,7 @@ Use `--include` and `--exclude` for one run:
 ```bash
 aislop scan --include "src/**"
 aislop scan --exclude "dist,generated"
+aislop fix --exclude "legacy"
 ```
 
 ## Examples

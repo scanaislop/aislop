@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { telemetryConfigFor } from "./mcp/telemetry.js";
 import {
 	aislopBaselineInputSchema,
 	aislopBaselineTool,
@@ -34,12 +35,13 @@ const err = (message: string) => ({
 	isError: true,
 });
 
-const instrument = async <T>(tool: ToolName, fn: () => Promise<T> | T) => {
+const instrument = async <T>(tool: ToolName, fn: () => Promise<T> | T, projectPath?: string) => {
 	const startedAt = performance.now();
 	try {
 		const value = await fn();
 		track({
 			event: "mcp_tool_called",
+			config: telemetryConfigFor(projectPath),
 			properties: buildMcpToolCalledProps({
 				tool,
 				durationMs: performance.now() - startedAt,
@@ -51,6 +53,7 @@ const instrument = async <T>(tool: ToolName, fn: () => Promise<T> | T) => {
 	} catch (e) {
 		track({
 			event: "mcp_tool_called",
+			config: telemetryConfigFor(projectPath),
 			properties: buildMcpToolCalledProps({
 				tool,
 				durationMs: performance.now() - startedAt,
@@ -76,7 +79,7 @@ export const buildServer = (): McpServer => {
 			description: aislopScanTool.description,
 			inputSchema: aislopScanInputSchema.shape,
 		},
-		(input) => instrument("aislop_scan", () => handleAislopScan(input)),
+		(input) => instrument("aislop_scan", () => handleAislopScan(input), input.path),
 	);
 
 	server.registerTool(
@@ -85,7 +88,7 @@ export const buildServer = (): McpServer => {
 			description: aislopFixTool.description,
 			inputSchema: aislopFixInputSchema.shape,
 		},
-		(input) => instrument("aislop_fix", () => handleAislopFix(input)),
+		(input) => instrument("aislop_fix", () => handleAislopFix(input), input.path),
 	);
 
 	server.registerTool(
@@ -103,7 +106,7 @@ export const buildServer = (): McpServer => {
 			description: aislopBaselineTool.description,
 			inputSchema: aislopBaselineInputSchema.shape,
 		},
-		(input) => instrument("aislop_baseline", () => handleAislopBaseline(input)),
+		(input) => instrument("aislop_baseline", () => handleAislopBaseline(input), input.path),
 	);
 
 	return server;
@@ -113,7 +116,7 @@ const main = async (): Promise<void> => {
 	const server = buildServer();
 	const transport = new StdioServerTransport();
 	await server.connect(transport);
-	track({ event: "mcp_server_started" });
+	track({ event: "mcp_server_started", config: telemetryConfigFor() });
 	await flushTelemetry();
 };
 

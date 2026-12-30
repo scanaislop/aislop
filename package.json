@@ -1,7 +1,7 @@
 {
 	"name": "aislop",
-	"version": "0.25.1",
-	"description": "Catch the slop AI coding agents leave in your code: narrative comments, swallowed exceptions, as-any casts, dead code, oversized functions. 50+ rules across 12 language targets (TypeScript, JavaScript, Expo / React Native, Python, Go, Rust, Ruby, PHP, Java, Scala, C#, C/C++). Sub-second, deterministic, no LLM at runtime. MIT-licensed.",
+	"version": "0.26.0",
+	"description": "Scan AI-generated code for dead imports, swallowed errors and other quality issues. Run locally or in CI and apply safe fixes across supported languages.",
 	"type": "module",
 	"bin": {
 		"aislop": "dist/cli.js",
@@ -44,6 +44,7 @@
 		"dev": "tsdown --watch",
 		"build": "tsdown",
 		"typecheck": "tsc --noEmit",
+		"gen:mcp": "node packaging/mcp/manifest.mjs",
 		"gen:schema": "node --experimental-strip-types scripts/gen-config-schema.mjs",
 		"test": "pnpm build && vitest run",
 		"scan": "pnpm build && node dist/cli.js scan .",
@@ -77,7 +78,13 @@
 		"scala",
 		"csharp",
 		"dotnet",
-		"cpp"
+		"cpp",
+		"ai-code-review",
+		"ai-generated-code",
+		"dead-code",
+		"github-actions",
+		"mcp-server",
+		"pre-commit"
 	],
 	"author": {
 		"name": "Kenny Olawuwo",
@@ -97,16 +104,16 @@
 	},
 	"packageManager": "pnpm@10.28.0",
 	"dependencies": {
-		"@biomejs/biome": "2.6.11",
+		"@biomejs/biome": "2.6.12",
 		"@clack/prompts": "^1.9.0",
-		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@modelcontextprotocol/sdk": "^1.32.3",
 		"adm-zip": "^0.6.1",
 		"commander": "^14.0.3",
 		"expo-doctor-node20": "npm:expo-doctor@~1.20.6",
 		"ink": "^6.8.0",
 		"ink-select-input": "^6.2.0",
 		"knip": "6.55.0",
-		"oxlint": "^1.98.0",
+		"oxlint": "^1.99.0",
 		"picocolors": "^1.1.1",
 		"picomatch": "^4.0.7",
 		"react": "^19.3.1",
@@ -125,7 +132,8 @@
 		"@types/react": "^19.3.4",
 		"ink-testing-library": "^4.0.0",
 		"tsdown": "^0.23.10",
-		"vite": "^8.4.4",
+		"vite": "^8.4.5",
 		"vitest": "^5.1.2"
-	}
+	},
+	"mcpName": "io.github.scanaislop/aislop"
 }

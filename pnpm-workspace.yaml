@@ -8,9 +8,10 @@ overrides:
   body-parser@<2.4.0: ^2.4.0
   cross-spawn@<7.1.1: ^7.1.1
   defu@<=6.1.4: '>=6.1.5'
+  es-toolkit@<1.53.1: ^1.53.1
   esbuild@<0.28.1: '>=0.28.1'
   fast-uri@<3.1.9: ^3.1.9
-  hono@<4.13.7: ^4.13.7
+  hono@<4.13.26: ^4.13.26
   ip-address@<10.7.4: ^10.7.4
   js-yaml@<=4.1.1: '>=4.2.0'
   picomatch@<2.3.2: '>=2.3.2'

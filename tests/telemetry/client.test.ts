@@ -9,6 +9,7 @@ import {
 	resetTelemetryForTests,
 	track,
 } from "../../src/telemetry/client.js";
+import { CI_ENV_KEYS } from "../../src/telemetry/env.js";
 import { ensureInstallId, resolveInstallIdPath } from "../../src/telemetry/identity.js";
 
 describe("isTelemetryDisabled — opt-out precedence", () => {
@@ -17,7 +18,7 @@ describe("isTelemetryDisabled — opt-out precedence", () => {
 	beforeEach(() => {
 		delete process.env.AISLOP_NO_TELEMETRY;
 		delete process.env.DO_NOT_TRACK;
-		delete process.env.CI;
+		for (const key of CI_ENV_KEYS) delete process.env[key];
 	});
 
 	afterEach(() => {
@@ -48,6 +49,15 @@ describe("isTelemetryDisabled — opt-out precedence", () => {
 		expect(isTelemetryDisabled()).toBe(true);
 	});
 
+	it.each(["GITHUB_ACTIONS", "TF_BUILD", "TEAMCITY_VERSION"])(
+		"%s disables without CI being set",
+		(key) => {
+			process.env[key] = "True";
+			expect(isTelemetryDisabled()).toBe(true);
+			expect(isTelemetryDisabled({ enabled: true })).toBe(false);
+		},
+	);
+
 	it("config.enabled=false disables", () => {
 		expect(isTelemetryDisabled({ enabled: false })).toBe(true);
 	});
@@ -61,7 +71,7 @@ describe("track — distinct_id stitching", () => {
 	beforeEach(() => {
 		delete process.env.AISLOP_NO_TELEMETRY;
 		delete process.env.DO_NOT_TRACK;
-		delete process.env.CI;
+		for (const key of CI_ENV_KEYS) delete process.env[key];
 		delete process.env.AISLOP_TELEMETRY_DRY_RUN;
 		delete process.env.XDG_STATE_HOME;
 		// resolveInstallIdPath() reads os.homedir(), which honors $HOME on POSIX.
@@ -131,7 +141,7 @@ describe("flushTelemetry — bounded flush (per-edit hook path)", () => {
 	beforeEach(() => {
 		delete process.env.AISLOP_NO_TELEMETRY;
 		delete process.env.DO_NOT_TRACK;
-		delete process.env.CI;
+		for (const key of CI_ENV_KEYS) delete process.env[key];
 		delete process.env.AISLOP_TELEMETRY_DRY_RUN;
 		delete process.env.XDG_STATE_HOME;
 		tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-flush-"));

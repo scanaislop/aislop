@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetTelemetryForTests } from "../../src/telemetry/client.js";
+import { CI_ENV_KEYS } from "../../src/telemetry/env.js";
 import { withCommandLifecycle } from "../../src/telemetry/lifecycle.js";
 
 const captureStderr = (): { lines: string[]; restore: () => void } => {
@@ -23,7 +24,7 @@ describe("withCommandLifecycle", () => {
 	beforeEach(() => {
 		delete process.env.AISLOP_NO_TELEMETRY;
 		delete process.env.DO_NOT_TRACK;
-		delete process.env.CI;
+		for (const key of CI_ENV_KEYS) delete process.env[key];
 		process.env.AISLOP_TELEMETRY_DEBUG = "1";
 		process.env.AISLOP_TELEMETRY_DRY_RUN = "1";
 		resetTelemetryForTests();

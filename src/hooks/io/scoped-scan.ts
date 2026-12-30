@@ -6,6 +6,7 @@ import { runEngines } from "../../engines/orchestrator.js";
 import type { Diagnostic, EngineContext, EngineName } from "../../engines/types.js";
 import { calculateScore } from "../../scoring/index.js";
 import { applyRuleSeverities } from "../../scoring/rule-severity.js";
+import type { TelemetryConfig } from "../../telemetry/client.js";
 import { discoverProject } from "../../utils/discover.js";
 import {
 	filterEnumeratedProjectFiles,
@@ -19,6 +20,7 @@ interface ScopedScanResult {
 	diagnostics: Diagnostic[];
 	score: number;
 	rootDirectory: string;
+	telemetry: TelemetryConfig;
 }
 
 const isWithinDirectory = (rootDirectory: string, candidate: string): boolean => {
@@ -164,5 +166,10 @@ export const runScopedScan = async (
 		config.scoring.maxPerRule,
 	);
 
-	return { diagnostics, score, rootDirectory: project.rootDirectory };
+	return {
+		diagnostics,
+		score,
+		rootDirectory: project.rootDirectory,
+		telemetry: config.telemetry,
+	};
 };

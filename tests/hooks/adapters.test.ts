@@ -17,7 +17,7 @@ describe("Claude adapter", () => {
 	});
 
 	it("renders block envelope with reason", () => {
-		const out = renderClaudeOutput("{}", { reason: "drop" });
+		const out = renderClaudeOutput("PostToolUse", "{}", { reason: "drop" });
 		expect(out.decision).toBe("block");
 		expect(out.reason).toBe("drop");
 	});

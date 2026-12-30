@@ -1957,3 +1957,17 @@ it("requires fixed catch-all declaration targets to exist", async () => {
 	writeFile("types/fallback.d.ts", "export type Helper = string;");
 	expect(await detectHallucinatedImports(buildContext())).toHaveLength(0);
 });
+
+it("distinguishes ntpath and the python-oxmsg extra from undeclared imports", async () => {
+	writeFile(
+		"pyproject.toml",
+		'[project]\nname = "fixture"\n[project.optional-dependencies]\ndocuments = ["python-oxmsg>=0.0.2"]\n',
+	);
+	writeFile(
+		"imports_case.py",
+		"import ntpath\nfrom oxmsg import Message\nfrom missing_aislop_demo_dependency import parser\n",
+	);
+	expect((await detectHallucinatedImports(buildContext())).map((d) => d.line)).toEqual([3]);
+	writeFile("pyproject.toml", '[project]\nname = "fixture"\ndependencies = ["requests"]\n');
+	expect((await detectHallucinatedImports(buildContext())).map((d) => d.line)).toEqual([2, 3]);
+});

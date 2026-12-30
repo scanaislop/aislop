@@ -427,13 +427,10 @@
 			}
 		},
 		"telemetry": {
-			"default": {
-				"enabled": true
-			},
+			"default": {},
 			"type": "object",
 			"properties": {
 				"enabled": {
-					"default": true,
 					"type": "boolean"
 				}
 			}

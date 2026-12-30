@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { detectConsoleLeftovers } from "../src/engines/ai-slop/dead-pattern-console.js";
 import { fixDeadPatterns } from "../src/engines/ai-slop/dead-patterns-fix.js";
 import type { EngineContext } from "../src/engines/types.js";
 
@@ -416,5 +417,85 @@ describe("fixDeadPatterns — does not create silent regressions", () => {
 
 		expect(result).not.toContain("console.log");
 		expect(result).toContain("return 1;");
+	});
+});
+
+// ─── Removal must not touch surrounding code ─────────────────────────────────
+
+describe("fixDeadPatterns: surrounding code is preserved", () => {
+	const fixSource = async (lines: string[], name = "app.ts"): Promise<string> => {
+		const file = writeFile(name, lines.join("\n"));
+		await fixDeadPatterns(makeContext([file]));
+		return readFile(name);
+	};
+
+	it.each([
+		"await save()",
+		"save()",
+		"count++",
+		"value = next",
+		"{ result: save() }",
+		"...items",
+		"new Job()",
+		"obj.value",
+		"`result: ${save()}`",
+	])("reports but preserves console arguments with possible effects: %s", async (arg) => {
+		const lines = [
+			"export async function run() {",
+			`  console.log(${arg});`,
+			"  return true;",
+			"}",
+		];
+		const source = lines.join("\n");
+		expect(detectConsoleLeftovers(source, "app.ts", ".ts")).toMatchObject([
+			{ line: 2, fixable: false },
+		]);
+		expect(await fixSource(lines)).toBe(source);
+	});
+
+	it.each([
+		['console.log("smile :(");'],
+		["console.log(`open ( ${value}`);"],
+		["console.log(/\\(/.test(value));"],
+		['console.log("x" /* ( */);'],
+	])(
+		"keeps the code after a string, template, regex or comment with an open paren: %s",
+		async (statement) => {
+			const after = ["export const next = 2;", "export const last = 3;"];
+			const result = await fixSource(["export const value = 1;", statement, ...after]);
+
+			expect(result).toBe(["export const value = 1;", ...after].join("\n"));
+		},
+	);
+
+	it.each([["if (debug)"], ["else"], ["for (const item of items)"], ["while (next())"]])(
+		"leaves a console that is the unbraced body of `%s`",
+		async (header) => {
+			const lines = [
+				"export function run() {",
+				...(header === "else" ? ["    if (ready) start();"] : []),
+				`    ${header}`,
+				'        console.log("tick");',
+				"    save();",
+				"}",
+			];
+
+			expect(await fixSource(lines)).toBe(lines.join("\n"));
+		},
+	);
+
+	it("leaves a console that shares its line with other code", async () => {
+		const lines = ["export function run() {", '    console.log("a"); save();', "    done();", "}"];
+
+		expect(await fixSource(lines)).toBe(lines.join("\n"));
+	});
+
+	it("removes a console followed by a trailing comment in a JSX file", async () => {
+		const result = await fixSource(
+			["export const View = () => {", '    console.log("a"); // why', "    return <p>(</p>;", "};"],
+			"View.jsx",
+		);
+
+		expect(result).toBe(["export const View = () => {", "    return <p>(</p>;", "};"].join("\n"));
 	});
 });

@@ -51,8 +51,10 @@ Precedence (highest wins):
 1. `AISLOP_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` environment variables → off, always.
 2. `.aislop/config.yml` → `telemetry.enabled: false` → off.
 3. `.aislop/config.yml` → `telemetry.enabled: true` → on (this also overrides the CI default).
-4. `CI=true` with no explicit config → off.
+4. A CI environment (`CI=true`, or a variable set by GitHub Actions, GitLab CI, CircleCI, Travis, Buildkite, Drone, TeamCity or Azure Pipelines) with no explicit config → off.
 5. Default → on.
+
+If the config file cannot be read or parsed, or its `telemetry` section is invalid, telemetry is off. A mistake elsewhere in the file does not change your `telemetry.enabled` setting.
 
 ```bash
 # Environment variable (any of these)
@@ -65,6 +67,8 @@ DO_NOT_TRACK=1 aislop scan
 telemetry:
   enabled: false
 ```
+
+`aislop init` writes `telemetry.enabled: false` if you decline and leaves the setting out otherwise. Configs created by 0.25.1 or earlier may contain `telemetry.enabled: true`, which keeps telemetry on in CI. Remove that line to use the CI default.
 
 ## Inspecting what gets sent
 

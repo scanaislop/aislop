@@ -3,9 +3,11 @@ import { AISLOP_MD_BODY } from "../assets.js";
 import { readIfExists } from "../io/atomic-write.js";
 import { AISLOP_SENTINEL_KEY, removeAislopEntries, upsertHookGroup } from "../io/json-patch.js";
 import { sentinelHash, upsertMarkdownFence } from "../io/sentinel.js";
+import { parseSettingsJson } from "../io/settings-json.js";
 import {
 	applyContent,
 	applyRemoval,
+	applyRulesRemoval,
 	emptyResult,
 	type HookInstallOpts,
 	type HookInstallResult,
@@ -51,15 +53,7 @@ const buildHookGroup = () => {
 	};
 };
 
-const renderSettings = (existingRaw: string | null): string => {
-	let obj: Record<string, unknown> = {};
-	if (existingRaw) {
-		try {
-			obj = JSON.parse(existingRaw) as Record<string, unknown>;
-		} catch {
-			obj = {};
-		}
-	}
+const renderSettings = (obj: Record<string, unknown>): string => {
 	const next = upsertHookGroup(obj, "AfterTool", buildHookGroup());
 	return `${JSON.stringify(next, null, 2)}\n`;
 };
@@ -68,7 +62,9 @@ export const installGemini = (opts: HookInstallOpts): HookInstallResult => {
 	const paths = resolveGeminiPaths(opts);
 	const result = emptyResult();
 
-	const next = renderSettings(readIfExists(paths.settings));
+	const settings = parseSettingsJson(readIfExists(paths.settings));
+	if (!settings) return { ...result, unparsed: [paths.settings] };
+	const next = renderSettings(settings);
 	applyContent(result, opts, paths.settings, next, "register AfterTool hook");
 
 	const existingMd = readIfExists(paths.aislopMd);
@@ -102,13 +98,10 @@ export const uninstallGemini = (
 	const result: HookUninstallResult = { removed: [], skipped: [] };
 
 	const raw = readIfExists(paths.settings);
-	if (raw) {
-		let obj: Record<string, unknown> = {};
-		try {
-			obj = JSON.parse(raw) as Record<string, unknown>;
-		} catch {
-			obj = {};
-		}
+	const obj = parseSettingsJson(raw);
+	if (!obj) {
+		result.unparsed = [paths.settings];
+	} else if (raw) {
 		const stripped = removeAislopEntries(obj, "AfterTool").next;
 		const stillHasHooks =
 			stripped.hooks &&
@@ -124,9 +117,7 @@ export const uninstallGemini = (
 		result.skipped.push(paths.settings);
 	}
 
-	const md = readIfExists(paths.aislopMd);
-	if (md != null) applyRemoval(result, opts, paths.aislopMd, null);
-	else result.skipped.push(paths.aislopMd);
+	applyRulesRemoval(result, opts, paths.aislopMd);
 
 	const geminiMd = readIfExists(paths.geminiMd);
 	if (geminiMd?.includes("@AISLOP.md")) {

@@ -3,9 +3,11 @@ import { AISLOP_MD_BODY } from "../assets.js";
 import { readIfExists } from "../io/atomic-write.js";
 import { AISLOP_SENTINEL_KEY, removeAislopEntries, upsertFlatHook } from "../io/json-patch.js";
 import { sentinelHash, upsertMarkdownFence } from "../io/sentinel.js";
+import { parseSettingsJson } from "../io/settings-json.js";
 import {
 	applyContent,
 	applyRemoval,
+	applyRulesRemoval,
 	emptyResult,
 	type HookInstallOpts,
 	type HookInstallResult,
@@ -41,15 +43,8 @@ const buildHookEntry = () => {
 	};
 };
 
-const renderHooksJson = (existingRaw: string | null): string => {
-	let obj: Record<string, unknown> = { version: 1 };
-	if (existingRaw) {
-		try {
-			obj = JSON.parse(existingRaw) as Record<string, unknown>;
-		} catch {
-			obj = { version: 1 };
-		}
-	}
+const renderHooksJson = (settings: Record<string, unknown>): string => {
+	const obj = { version: 1, ...settings };
 	if (typeof obj.version !== "number") obj.version = 1;
 	const next = upsertFlatHook(obj, "afterFileEdit", buildHookEntry());
 	return `${JSON.stringify(next, null, 2)}\n`;
@@ -59,7 +54,9 @@ export const installCursor = (opts: HookInstallOpts): HookInstallResult => {
 	const paths = resolveCursorPaths(opts);
 	const result = emptyResult();
 
-	const nextHooks = renderHooksJson(readIfExists(paths.hooks));
+	const settings = parseSettingsJson(readIfExists(paths.hooks));
+	if (!settings) return { ...result, unparsed: [paths.hooks] };
+	const nextHooks = renderHooksJson(settings);
 	applyContent(result, opts, paths.hooks, nextHooks, "register afterFileEdit hook");
 
 	if (opts.scope === "project") {
@@ -79,13 +76,10 @@ export const uninstallCursor = (
 	const result: HookUninstallResult = { removed: [], skipped: [] };
 
 	const raw = readIfExists(paths.hooks);
-	if (raw) {
-		let obj: Record<string, unknown> = {};
-		try {
-			obj = JSON.parse(raw) as Record<string, unknown>;
-		} catch {
-			obj = {};
-		}
+	const obj = parseSettingsJson(raw);
+	if (!obj) {
+		result.unparsed = [paths.hooks];
+	} else if (raw) {
 		const stripped = removeAislopEntries(obj, "afterFileEdit").next;
 		const stillHasHooks =
 			stripped.hooks &&
@@ -102,7 +96,7 @@ export const uninstallCursor = (
 	}
 
 	if (opts.scope === "project") {
-		applyRemoval(result, opts, paths.rules, null);
+		applyRulesRemoval(result, opts, paths.rules);
 	}
 
 	return result;

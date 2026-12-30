@@ -32,6 +32,16 @@ export const findConfigDir = (startDir: string, stopAt?: string): string | null 
 	return null;
 };
 
+// Commands load the config more than once per run, so each problem is printed only once.
+const reportedIssues = new Set<string>();
+
+const reportInvalidValue = (configPath: string, issue: string): void => {
+	const message = `  ⚠ Ignoring invalid value in ${configPath}: ${issue}\n`;
+	if (reportedIssues.has(message)) return;
+	reportedIssues.add(message);
+	process.stderr.write(message);
+};
+
 export const loadConfig = (directory: string): AislopConfig => {
 	const configDir = findConfigDir(directory);
 	if (!configDir) return DEFAULT_CONFIG;
@@ -41,14 +51,15 @@ export const loadConfig = (directory: string): AislopConfig => {
 
 	try {
 		const merged = loadConfigChain(configPath);
-		return parseConfig(merged);
+		return parseConfig(merged, (issue) => reportInvalidValue(configPath, issue));
 	} catch (error) {
 		if (error instanceof InvalidConfigError) throw error;
 		const msg = error instanceof Error ? error.message : String(error);
 		process.stderr.write(
 			`  ⚠ Failed to parse ${configPath}: ${msg}\n  ⚠ Using default configuration.\n`,
 		);
-		return DEFAULT_CONFIG;
+		// The file may contain an opt-out that could not be read, so keep telemetry off.
+		return { ...DEFAULT_CONFIG, telemetry: { enabled: false } };
 	}
 };
 

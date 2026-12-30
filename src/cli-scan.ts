@@ -33,13 +33,21 @@ const wantsSarif = (flags: ScanFlags): boolean => Boolean(flags.sarif) || flags.
 
 const wantsJson = (flags: ScanFlags): boolean => Boolean(flags.json) || flags.format === "json";
 
-export const loadRunConfig = (directory: string, ruff?: RuffMode) => {
+export const loadRunConfig = (
+	directory: string,
+	flags: Pick<ScanFlags, "ruff" | "exclude" | "include">,
+) => {
 	const config = loadConfig(directory);
-	return ruff ? { ...config, lint: { ...config.lint, ruff } } : config;
+	return {
+		...config,
+		lint: flags.ruff ? { ...config.lint, ruff: flags.ruff } : config.lint,
+		exclude: [...config.exclude, ...(flags.exclude ?? [])],
+		include: [...config.include, ...(flags.include ?? [])],
+	};
 };
 
 export const runScan = async (directory: string, flags: ScanFlags): Promise<void> => {
-	const config = loadRunConfig(directory, flags.ruff);
+	const config = loadRunConfig(directory, flags);
 	const ignoredRules: Record<string, "off"> = {};
 	for (const rule of flags.ignore ?? []) ignoredRules[rule] = "off";
 	const finalConfig = {
@@ -49,8 +57,6 @@ export const runScan = async (directory: string, flags: ScanFlags): Promise<void
 			...override,
 			rules: { ...override.rules, ...ignoredRules },
 		})),
-		exclude: [...(config.exclude ?? []), ...(flags.exclude ?? [])],
-		include: [...(config.include ?? []), ...(flags.include ?? [])],
 	};
 	if (flags.explainScope) {
 		const exitCode = explainScopeCommand(directory, finalConfig, {

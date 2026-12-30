@@ -51,42 +51,55 @@ export const runPipAudit = async (rootDir: string, timeout: number): Promise<Dia
 	}
 };
 
-const toGovulnDiagnostic = (entry: Record<string, unknown>): Diagnostic | null => {
-	const vulnerability = entry.vulnerability;
-	if (!isRecord(vulnerability)) return null;
-	const id = readString(vulnerability, "id");
-	if (!id) return null;
-	return {
-		filePath: "go.mod",
-		engine: "security",
-		rule: "security/vulnerable-dependency",
-		severity: "error",
-		message: `Go vulnerability: ${id}`,
-		help: withFixHint(readString(vulnerability, "details") ?? ""),
-		line: 0,
-		column: 0,
-		category: "Security",
-		fixable: false,
-	};
+const parseJsonStream = (output: string): Record<string, unknown>[] =>
+	output.split(/^(?=\{)/m).flatMap((chunk) => {
+		try {
+			const parsed: unknown = JSON.parse(chunk);
+			return isRecord(parsed) ? [parsed] : [];
+		} catch {
+			return [];
+		}
+	});
+
+const goUpgradeAdvice = (module: string, fixedVersion: string | undefined): string => {
+	if (!fixedVersion) return "No fixed version is available yet.";
+	const target = module === "stdlib" ? "Go" : module;
+	return `Upgrade ${target} to ${fixedVersion} or later.`;
 };
 
+// Each advisory is described by an "osv" message. "finding" messages then say how far the
+// project reaches it; only a trace that starts at a function means vulnerable code is called.
 const parseGovulncheckOutput = (output: string): Diagnostic[] => {
-	const diagnostics: Diagnostic[] = [];
-	for (const line of output.split("\n")) {
-		if (!line.startsWith("{")) continue;
-
-		let parsed: unknown;
-		try {
-			parsed = JSON.parse(line);
-		} catch {
-			continue;
-		}
-		if (!isRecord(parsed)) continue;
-
-		const diagnostic = toGovulnDiagnostic(parsed);
-		if (diagnostic) diagnostics.push(diagnostic);
+	const messages = parseJsonStream(output);
+	const summaries = new Map<string, string>();
+	for (const { osv } of messages) {
+		if (!isRecord(osv)) continue;
+		const id = readString(osv, "id");
+		const summary = readString(osv, "summary");
+		if (id && summary) summaries.set(id, summary);
 	}
-	return diagnostics;
+
+	const diagnostics = new Map<string, Diagnostic>();
+	for (const { finding } of messages) {
+		if (!isRecord(finding)) continue;
+		const id = readString(finding, "osv");
+		const [vulnerable] = readRecordArray(finding, "trace");
+		if (!id || !vulnerable || !readString(vulnerable, "function")) continue;
+		const advice = goUpgradeAdvice(
+			readString(vulnerable, "module") ?? "the module",
+			readString(finding, "fixed_version"),
+		);
+		const summary = summaries.get(id);
+		diagnostics.set(
+			id,
+			dependencyDiagnostic(
+				"go.mod",
+				`Go vulnerability: ${id}`,
+				summary ? `${summary}. ${advice}` : advice,
+			),
+		);
+	}
+	return [...diagnostics.values()];
 };
 
 export const runGovulncheck = async (rootDir: string, timeout: number): Promise<Diagnostic[]> => {

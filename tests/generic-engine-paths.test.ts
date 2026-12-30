@@ -61,6 +61,18 @@ describe("generic engine diagnostic paths", () => {
 		expect(diagnostics[0]?.filePath).toBe(expectedPath);
 	});
 
+	it("reads the path and line from current rustfmt output", async () => {
+		runSubprocess.mockResolvedValue({
+			stdout: `Diff in ${path.join("src", "main.rs")}:12:\n-fn main(){}\n+fn main() {}\n`,
+			stderr: "",
+			exitCode: 1,
+		});
+
+		const diagnostics = await runGenericFormatter(context, "rust");
+		expect(diagnostics).toHaveLength(1);
+		expect(diagnostics[0]).toMatchObject({ filePath: "src/main.rs", line: 12 });
+	});
+
 	it("normalizes Clippy output", async () => {
 		runSubprocess.mockResolvedValue({
 			stdout: JSON.stringify({

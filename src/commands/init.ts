@@ -126,7 +126,7 @@ const promptForConfigChoices = async (): Promise<InitChoices | null> => {
 			{ value: "enabled", label: "Yes" },
 			{ value: "disabled", label: "No" },
 		],
-		initialValue: DEFAULT_CONFIG.telemetry.enabled ? "enabled" : "disabled",
+		initialValue: "enabled",
 	});
 	if (isCancel(telemetryChoice)) return null;
 
@@ -153,7 +153,7 @@ const strictChoices = (): InitChoices => ({
 	engines: Object.keys(DEFAULT_CONFIG.engines) as EngineKey[],
 	failBelow: 85,
 	typecheck: true,
-	telemetryEnabled: DEFAULT_CONFIG.telemetry.enabled,
+	telemetryEnabled: true,
 	writeGithubWorkflow: true,
 });
 
@@ -187,9 +187,9 @@ const writeAislopConfig = (configDir: string, configPath: string, choices: InitC
 			failBelow: choices.failBelow,
 			format: DEFAULT_CONFIG.ci.format,
 		},
-		telemetry: {
-			enabled: choices.telemetryEnabled,
-		},
+		// Only the opt-out is written. This file is usually committed, and an explicit
+		// `enabled: true` would also turn telemetry on in CI.
+		...(choices.telemetryEnabled ? {} : { telemetry: { enabled: false } }),
 	};
 
 	if (!fs.existsSync(configDir)) {
