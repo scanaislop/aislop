@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.26.0 (2026-12-30)
+
+- Start the MCP server with `aislop mcp`. MCP fixes now use the installed CLI and work offline.
+- Add a VS Code extension, a GitLab CI component and packaging for Docker, Nix and portable Windows installations.
+- Keep telemetry off by default in CI and respect project opt-outs in hooks, MCP and partially invalid configurations.
+- Preserve user settings when installing hooks and return the expected output for Claude file and stop events.
+- Honor `--include` and `--exclude` during fixes. Preserve import bindings, limit duplicate removal to reported entries and leave console calls with potential side effects for manual review.
+- Reduce Python false positives for command output, documented re-exports, standard library imports and declared optional dependencies (#676).
+- Recognize Go generator markers after long license headers and keep handwritten files in scope when comments mention generated code.
+- Report incomplete checks and read current rustfmt and govulncheck output.
+- Update dependencies to address advisories in es-toolkit and Hono.
+
 ## 0.25.1 (2026-12-19)
 
 - Skip Rust linting when Clippy is missing and report the missing tool without starting Cargo.
