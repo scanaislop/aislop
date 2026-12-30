@@ -1,4 +1,7 @@
+import { oneOffRunner } from "../telemetry/env.js";
+
 export const detectInvocation = (): string => {
-	const underNpx = (process.argv[1] ?? "").includes("_npx") || import.meta.url.includes("_npx");
-	return underNpx ? "npx aislop@latest" : "aislop";
+	const runner =
+		oneOffRunner(process.env, process.argv[1] ?? "") ?? oneOffRunner({}, import.meta.url);
+	return runner ? `${runner} aislop@latest` : "aislop";
 };

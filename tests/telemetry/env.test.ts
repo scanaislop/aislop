@@ -124,3 +124,11 @@ describe("scoreBucket", () => {
 		expect(scoreBucket(100)).toBe("75-100");
 	});
 });
+
+it.each([
+	["C:\\cache\\_npx\\abc\\node_modules\\aislop\\dist\\cli.js", "npx"],
+	["/tmp/bunx-501-aislop@0.26.0/node_modules/.bin/aislop", "bun"],
+	["/tmp/bunx-example/node_modules/.bin/aislop", "npm"],
+])("detects a temporary runner before generic npm signals in %s", (script, expected) => {
+	expect(detectInstallChannel({ npm_config_user_agent: "npm/11" }, ["node", script])).toBe(expected);
+});

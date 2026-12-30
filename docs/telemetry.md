@@ -26,6 +26,8 @@ Each event carries:
 
 Command events additionally carry: `command`, `language_summary`, per-language flags (`lang_typescript`, `lang_javascript`, `lang_python`, `lang_java`), `file_count_bucket` (`0-10` / `10-50` / `50-100` / `100-500` / `500-1000` / `1000+`), `score_bucket`, score, finding counts, and per-engine timings.
 
+Scan and CI events include `scan_scope` (`full`, `changes`, or `staged`). This field excludes paths and Git references.
+
 When a command fails, its `cli_command_completed` event adds `error_kind` (`config_invalid` / `engine_crash` / `provider_unavailable` / `timeout` / `unknown`), `error_name` (the error class, sent only when it is a plain identifier such as `TypeError`), and `error_code` (a short machine code such as `ENOENT`). Scans whose engines crash add `engines_failed`, a list of engine names.
 
 For a failed `aislop agent` run, `cli_command_completed` includes a fixed `failed_stage` label such as `git_root`, `provider_setup`, `worktree`, `baseline`, `safe_fix`, `rescan`, `provider`, `verify`, `apply`, `publish`, `summary`, or `background_launch`. The label identifies where the run stopped. Provider output, prompts and local transcripts stay out of telemetry.

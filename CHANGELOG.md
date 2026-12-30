@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.26.1 (2026-12-30)
+
+- Keep npx and bunx in suggested commands, including when the runner reuses an installed binary.
+- Suggest a staged scan after an interactive, one-off scan at a Git repository root. Skip the reminder for scoped scans, machine output and CI.
+- Report only the scan scope label (`full`, `changes` or `staged`) in existing scan telemetry. File paths and Git references stay local.
+
 ## 0.26.0 (2026-12-30)
 
 - Start the MCP server with `aislop mcp`. MCP fixes now use the installed CLI and work offline.

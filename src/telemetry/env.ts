@@ -61,16 +61,18 @@ const pathLooksDirect = (path: string, env: NodeJS.ProcessEnv): boolean => {
 	return !hasNpmWrapper;
 };
 
+export const oneOffRunner = (env: NodeJS.ProcessEnv, scriptPath: string): "npx" | "bunx" | null => {
+	const path = normalizePath(scriptPath);
+	if (path.includes("/_npx/")) return "npx";
+	if (/\/bunx-\d+-[^/]+\/node_modules\//.test(path)) return "bunx";
+	if (env.npm_lifecycle_event === "bunx") return "bunx";
+	if (env.npm_lifecycle_event === "npx" || env.npm_command === "npx") return "npx";
+	return null;
+};
+
 const detectNodePackageManager = (env: NodeJS.ProcessEnv): InstallChannel | null => {
 	const execPath = env.npm_execpath ?? "";
-	if (
-		execPath.includes("npx") ||
-		execPath.includes("_npx") ||
-		env.npm_command === "npx" ||
-		env.npm_lifecycle_event === "npx"
-	) {
-		return "npx";
-	}
+	if (execPath.includes("npx")) return "npx";
 
 	const userAgent = env.npm_config_user_agent ?? "";
 	if (userAgent.startsWith("pnpm/")) return "pnpm";
@@ -105,6 +107,9 @@ export const detectInstallChannel = (
 	for (const path of probePaths) {
 		if (pathLooksPipx(path)) return "pipx";
 	}
+
+	const runner = oneOffRunner(env, scriptPath);
+	if (runner) return runner === "bunx" ? "bun" : "npx";
 
 	const nodePackageManager = detectNodePackageManager(env);
 	if (nodePackageManager != null) return nodePackageManager;

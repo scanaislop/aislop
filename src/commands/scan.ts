@@ -45,7 +45,8 @@ export const scanCommand = async (
 		return { exitCode: 1 };
 	}
 
-	const prepared = await prepareScan(resolvedDir, config, resolveScanScopeMode(options));
+	const scope = resolveScanScopeMode(options);
+	const prepared = await prepareScan(resolvedDir, config, scope);
 	const { projectInfo, scanScope } = prepared;
 
 	return withCommandLifecycle(
@@ -54,6 +55,7 @@ export const scanCommand = async (
 			config: config.telemetry,
 			languages: projectInfo.languages,
 			fileCount: scanScope.scoreFileCount,
+			properties: { scan_scope: scope.kind },
 		},
 		() => runScanBody(prepared, config, options),
 	);
