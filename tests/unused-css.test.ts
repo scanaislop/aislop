@@ -373,3 +373,12 @@ it.each([true, false])(
 		expect(hits.map((d) => d.line)).toEqual(active ? [3, 4] : [1, 2, 3]);
 	},
 );
+
+it("preserves PHP template class prefixes without protecting static siblings", async () => {
+	writeFile(
+		"view.php",
+		'<div class="status-<?= $status ?> badge-v<?php echo $version; ?> notice-ready"></div>',
+	);
+	writeFile("ui.css", ".status-success {}\n.badge-v2 {}\n.notice-old {}\n.badge-old {}");
+	expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([3, 4]);
+});

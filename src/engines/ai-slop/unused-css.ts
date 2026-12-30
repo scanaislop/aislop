@@ -179,7 +179,7 @@ const collectClassDefinitions = (content: string): ClassDefinition[] => {
 const dynamicPrefixes = (corpus: string): Set<string> => {
 	const prefixes = new Set<string>();
 	for (const match of corpus.matchAll(
-		/(?:^|[^\w-])([\w-]+-(?:\w+(?=\$\{|\{|<%|#\{|["'`]\s*\+))?)(?=\$\{|\{|<%|#\{|["'`])/g,
+		/(?:^|[^\w-])([\w-]+-(?:\w+(?=\$\{|\{|<%|<\?(?:=|php\b)|#\{|["'`]\s*\+))?)(?=\$\{|\{|<%|<\?(?:=|php\b)|#\{|["'`])/gi,
 	)) {
 		prefixes.add(match[1]);
 	}
