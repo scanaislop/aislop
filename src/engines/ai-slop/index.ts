@@ -58,6 +58,8 @@ export const aiSlopEngine: Engine = {
 		const diagnostics: Diagnostic[] = [];
 		const failures: string[] = [];
 
+		// Let the other engines launch their subprocesses before synchronous checks block the event loop.
+		await Promise.resolve();
 		const results = await Promise.allSettled(DETECTORS.map(async (detect) => detect(context)));
 		results.forEach((result, index) => {
 			if (result.status === "fulfilled") {
