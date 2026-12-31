@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AgentSessionEvent } from "../agents/session-store.js";
-import { readAgentSessionEvents, resolveAgentSessionPath } from "../agents/session-store.js";
+import { readAgentSessionEvents } from "../agents/session-store.js";
 import { diffNameOnly, readBinaryDiff } from "../agents/worktree.js";
 import { renderDisplayRows, renderDisplaySection } from "../ui/display.js";
 import { renderHeader } from "../ui/header.js";
@@ -10,7 +10,7 @@ import { confirm, isCancel } from "../ui/prompts.js";
 import { toPosix } from "../utils/paths.js";
 import { APP_VERSION } from "../version.js";
 import { applyDiff } from "./agent-local-cli.js";
-import { resolveAgentGitRoot } from "./agent-session-root.js";
+import { resolveAgentSession } from "./agent-session-root.js";
 
 interface AgentApplyOptions {
 	root: string;
@@ -145,13 +145,7 @@ export const agentApplyCommand = async (
 	options: AgentApplyOptions,
 ): Promise<void> => {
 	try {
-		const root = await resolveAgentGitRoot(options.root);
-		const sessionPath = resolveAgentSessionPath(root, session);
-		if (!sessionPath) {
-			throw new Error(
-				session ? `No matching agent session: ${session}` : "No agent sessions found.",
-			);
-		}
+		const { root, sessionPath } = await resolveAgentSession(options.root, session);
 		const events = readAgentSessionEvents(sessionPath);
 		const target = resolveAgentApplyTarget({ root, sessionPath, events });
 		if (target.alreadyApplied) {

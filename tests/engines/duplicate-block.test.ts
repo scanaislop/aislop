@@ -247,3 +247,123 @@ export declare function createSelector<S, R1, R2, R3, R4, T>(
 		expect(diags).toHaveLength(0);
 	});
 });
+
+describe("cross-file duplication", () => {
+	const body = Array.from({ length: 24 }, (_, i) => `step${i + 1} = transform${i}(step${i})`).join(
+		"\n",
+	);
+
+	it.each(["ts", "py"])(
+		"coalesces overlapping %s windows and chooses a stable original",
+		async (ext) => {
+			write(`z.${ext}`, `\n${body}`);
+			write(`a.${ext}`, body);
+			const findings = await detectDuplicateBlocks(ctx(tmpDir));
+			expect(findings).toHaveLength(1);
+			expect(findings[0]).toMatchObject({
+				filePath: `z.${ext}`,
+				line: 2,
+				detail: `24 lines duplicate block at a.${ext}:1`,
+			});
+		},
+	);
+
+	it("reports only the scoped copy even if its path sorts first", async () => {
+		write("a.ts", body);
+		write("z.js", body);
+		const findings = await detectDuplicateBlocks({
+			...ctx(tmpDir),
+			files: [path.join(tmpDir, "a.ts")],
+		});
+		expect(findings).toHaveLength(1);
+		expect(findings[0].filePath).toBe("a.ts");
+		expect(findings[0].detail).toContain("z.js:1");
+	});
+
+	it("respects suppression, source families, declarations and generated SVGs", async () => {
+		write("a.js", body);
+		write("skip.ts", `// aislop-ignore-file duplicate-block\n${body}`);
+		write("other.py", body);
+		write("logo.svg.tsx", body);
+		write("types.d.ts", body);
+		expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+	});
+
+	it("ignores imports, docstrings, data and blocks with different literals", async () => {
+		for (const name of ["first", "second"]) {
+			write(`${name}.py`, `"""\n${body}\n"""`);
+			write(
+				`${name}.ts`,
+				Array.from({ length: 12 }, (_, i) => `import { x${i} } from "./x${i}";`).join("\n"),
+			);
+			write(
+				`${name}-rows.js`,
+				Array.from({ length: 12 }, (_, i) => `{ id: ${i}, data: "text" },`).join("\n"),
+			);
+			write(`${name}-values.js`, body.replaceAll("transform", `send("${name}"); transform`));
+		}
+		expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+	});
+});
+
+it("does not report a shared import header ending at the beginning of different logic", async () => {
+	const imports = Array.from({ length: 6 }, (_, i) => `import { task${i} } from './task${i}';`);
+	for (const name of ["left", "right"]) {
+		write(
+			`${name}.ts`,
+			[
+				...imports,
+				"const run = () => {",
+				"start();",
+				"prepare();",
+				"load();",
+				`${name}();`,
+				"};",
+			].join("\n"),
+		);
+	}
+	expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+});
+
+it("ignores matching JSX prop lists while retaining component logic", async () => {
+	const props = Array.from({ length: 14 }, (_, i) => `  value${i}={params.field${i}}`).join("\n");
+	for (const component of ["Card", "Table"]) {
+		write(`${component}.tsx`, `<${component}\n${props}\n/>`);
+	}
+	expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+});
+
+it("does not extend a match into suppressed code", async () => {
+	const block = Array.from({ length: 11 }, (_, i) => `step${i}();`).join("\n");
+	write("a.ts", block);
+	write("b.ts", `// aislop-ignore-next-block duplicate-block\nfunction skip() {\n${block}\n}`);
+	expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+});
+
+it("keeps the longest copied region for each file pair", async () => {
+	const steps = Array.from({ length: 32 }, (_, i) => `step${i}();`);
+	for (const file of ["a.ts", "b.ts", "c.ts"])
+		write(file, [...steps.slice(0, 12), "", ...steps.slice(12)].join("\n"));
+	const hits = await detectDuplicateBlocks(ctx(tmpDir));
+	expect(hits.map((hit) => [hit.filePath, hit.line, hit.detail])).toEqual(
+		["b.ts", "c.ts"].map((file) => [file, 14, "20 lines duplicate block at a.ts:14"]),
+	);
+});
+
+it("does not treat declarative regular expression tables as repeated logic", async () => {
+	write(
+		"rules.ts",
+		Array.from({ length: 5 }, (_, i) =>
+			[
+				"{",
+				`rule: "rule${i}",`,
+				`regex: new RegExp("pattern${i}"),`,
+				`message: "message${i}",`,
+				`help: "help${i}",`,
+				'scope: "all",',
+				"},",
+			].join("\n"),
+		).join("\n"),
+	);
+	expect(await detectDuplicateBlocks(ctx(tmpDir))).toEqual([]);
+});

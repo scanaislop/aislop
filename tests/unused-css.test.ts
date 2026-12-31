@@ -186,3 +186,199 @@ it("recognizes Twig template references without counting comments or unrelated s
 	const findings = unused(await detectUnusedCss(buildContext()));
 	expect(findings.map((d) => d.line)).toEqual([2, 3]);
 });
+
+describe("Mintlify-generated selectors", () => {
+	const schema = "https://mintlify.com/docs.json";
+	const styles = ".mdx-content {}\n.card {}\n.callout {}\n.obsolete {}";
+
+	it("uses unchanged MDX components when scanning a changed stylesheet", async () => {
+		writeFile("docs.json", JSON.stringify({ $schema: schema }));
+		writeFile("guide.mdx", '# Hello\n<Card title="Start" />\n<Tip>Try it</Tip>');
+		const sheet = writeFile("style.css", styles);
+		const findings = await detectUnusedCss({ ...buildContext(), files: [sheet] });
+		expect(unused(findings).map((d) => d.line)).toEqual([4]);
+	});
+
+	it("does not exempt components absent from the docs", async () => {
+		writeFile("docs.json", JSON.stringify({ $schema: schema }));
+		writeFile("guide.mdx", "# Hello\n<CardGroup />");
+		writeFile("style.css", styles);
+		expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([2, 3, 4]);
+	});
+
+	it.each(["{", '{"$schema":"https://example.org/docs.json"}'])(
+		"ignores unrelated config %s",
+		async (config) => {
+			writeFile("docs.json", config);
+			writeFile("guide.mdx", "<Card /><Note />");
+			writeFile("style.css", styles);
+			expect(unused(await detectUnusedCss(buildContext()))).toHaveLength(4);
+		},
+	);
+});
+
+it("does not define classes inside negations, but keeps positive selectors and line numbers", async () => {
+	writeFile(
+		"style.css",
+		"a:not(.excluded):not(:is(.one, .two)) {}\n:not(\n.other\n).active {}\n.excluded {}",
+	);
+	const findings = unused(await detectUnusedCss(buildContext()));
+	expect(findings.map((d) => d.line)).toEqual([4, 5]);
+});
+
+it("handles quoted parentheses and only excludes the negated part of a selector", async () => {
+	writeFile(
+		"style.css",
+		'.box:NOT([data-icon=")"], .hiddenIcon).selected {}\n.child:not(.skip\\() {}',
+	);
+	const findings = unused(await detectUnusedCss(buildContext()));
+	expect(findings.map((d) => d.message.split("'")[1])).toEqual([".box", ".selected", ".child"]);
+});
+
+it("does not count a shared prefix in documentation or a sibling class as interpolation", async () => {
+	writeFile("page.mdx", 'No release-blocking issues. <span className="release-ready" />');
+	writeFile("ui.css", ".release-ready {}\n.release-review-unused-control {}");
+	const findings = unused(await detectUnusedCss(buildContext()));
+	expect(findings.map((d) => d.line)).toEqual([2]);
+});
+
+it("preserves concatenated and templated class prefixes", async () => {
+	writeFile("view.js", "const label = 'release-' + status;");
+	writeFile("page.html", '<div class="notice-{{ level }}"></div>');
+	writeFile("ui.css", ".release-ready {}\n.notice-error {}");
+	expect(unused(await detectUnusedCss(buildContext()))).toEqual([]);
+});
+
+it("recognizes Mintlify navigation and code markup without masking unused siblings", async () => {
+	writeFile("docs.json", '{"$schema":"https://mintlify.com/docs.json"}');
+	writeFile("page.mdx", "<CodeGroup>\n```ts\nconst n = 1;\n```\n</CodeGroup>");
+	writeFile(
+		"style.css",
+		".text-primary {}\n.sidebar-group {}\n.code-block {}\n.code-group {}\n.code-obsolete {}",
+	);
+	expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([5]);
+});
+
+it("does not assume every Mintlify site uses code components", async () => {
+	writeFile("docs.json", '{"$schema":"https://mintlify.com/docs.json"}');
+	writeFile("page.mdx", "# Plain text");
+	writeFile("style.css", ".code-block {}\n.code-group {}");
+	expect(unused(await detectUnusedCss(buildContext()))).toHaveLength(2);
+});
+
+it("recognizes Go template references and interpolated partial class names", async () => {
+	writeFile("article.html.tmpl", '<p class="article-header">');
+	writeFile("list.gohtml", '<span class="list-item">');
+	writeFile("icons.tsx", "const label = `aglyph-f${family}`;");
+	writeFile("icons.css", ".article-header {}\n.list-item {}\n.aglyph-f7 {}\n.aglyph-old {}");
+	expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([4]);
+});
+
+it.each([false, true])(
+	"checks generated component classes with integrations enabled = %s",
+	async (enabled) => {
+		writeFile(
+			"app.css",
+			".navbar-sidebar {}\n.dv-inactive-tab {}\n.ds-cursor {}\n.navbar-obsolete {}",
+		);
+		if (!enabled) {
+			expect(unused(await detectUnusedCss(buildContext()))).toHaveLength(4);
+			return;
+		}
+		writeFile("docusaurus.config.ts", "export default {}");
+		writeFile("app.tsx", 'import { DockviewReact } from "dockview-react";');
+		writeFile(
+			"search.html",
+			'<script src="/docsearch.js@2"></script><script>docsearch({})</script>',
+		);
+		expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([4]);
+	},
+);
+
+it("scopes Docsy to its Hugo site and retains unrelated theme and token classes", async () => {
+	writeFile("docs/hugo.yaml", "module:\n  imports:\n    - path: github.com/google/docsy");
+	writeFile("docs/theme.scss", ".td-main {}\n.td-unused {}");
+	writeFile(
+		"app.ts",
+		"import {classHighlighter} from '@lezer/highlight';\nimport remarkGfm from 'remark-gfm';",
+	);
+	writeFile("app.css", ".td-main {}\n.tok-keyword {}\n.tok-obsolete {}\n.task-list-item {}");
+	const hits = unused(await detectUnusedCss(buildContext()));
+	expect(hits.map((d) => [d.filePath, d.line]).sort()).toEqual([
+		["app.css", 1],
+		["app.css", 3],
+		["docs/theme.scss", 2],
+	]);
+});
+
+describe("runtime HTML in Sass views", () => {
+	const view = "this.addClass(`_${this.doc.type}`);\nthis.html(content);";
+	it("limits generated descendants to the registered view and its direct placeholder", async () => {
+		writeFile("model.rb", "self.type = 'guide'");
+		writeFile("view.js", view);
+		const style = writeFile(
+			"_guide.scss",
+			[
+				"@use 'base';",
+				"%article { .remote-title {} }",
+				"%other { .old-note {} }",
+				"._guide {",
+				" @extend %article;",
+				' .rendered { content: "}"; } // }',
+				" .nested { .remote-code {} }",
+				"}",
+				".unused-footer {}",
+				".rendered {}",
+			].join("\n"),
+		);
+		const hits = unused(await detectUnusedCss({ ...buildContext(), files: [style] }));
+		expect(hits.map((d) => d.line)).toEqual([3, 9, 10]);
+	});
+	it.each([
+		["unregistered type", view, "self.type = 'other'"],
+		["different property", view, "self.kind = 'guide'"],
+		["different receiver", view.replace("this.html", "other.html"), "self.type = 'guide'"],
+		["no inserted HTML", view.split(";")[0], "self.type = 'guide'"],
+	])("keeps local classes for %s", async (_, code, model) => {
+		writeFile("view.js", code);
+		writeFile("model.rb", model);
+		writeFile("_guide.scss", "._guide { .local-unused {} }");
+		expect(
+			unused(await detectUnusedCss(buildContext())).some((d) =>
+				d.message.includes(".local-unused"),
+			),
+		).toBe(true);
+	});
+});
+
+it("ignores HTML error responses saved as stylesheets for definitions and references", async () => {
+	writeFile(
+		"bad.css",
+		'<!DOCTYPE html><html><script>const x = arr.length-1;</script><div class="unused-only">',
+	);
+	writeFile("app.css", ".unused-only {}");
+	expect(unused(await detectUnusedCss(buildContext())).map((d) => d.filePath)).toEqual(["app.css"]);
+});
+
+it.each([true, false])(
+	"checks Prism compound selectors with highlighting enabled = %s",
+	async (active) => {
+		writeFile("app.js", active ? "Prism.highlightElement(el);" : "const name='Prism';");
+		writeFile(
+			"style.css",
+			".token.attr-name {}\n.token.prolog {}\n.token.attr-name-old {}\n.attr-name {}",
+		);
+		writeFile("index.html", '<span class="token"></span>');
+		const hits = unused(await detectUnusedCss(buildContext()));
+		expect(hits.map((d) => d.line)).toEqual(active ? [3, 4] : [1, 2, 3]);
+	},
+);
+
+it("preserves PHP template class prefixes without protecting static siblings", async () => {
+	writeFile(
+		"view.php",
+		'<div class="status-<?= $status ?> badge-v<?php echo $version; ?> notice-ready"></div>',
+	);
+	writeFile("ui.css", ".status-success {}\n.badge-v2 {}\n.notice-old {}\n.badge-old {}");
+	expect(unused(await detectUnusedCss(buildContext())).map((d) => d.line)).toEqual([3, 4]);
+});
