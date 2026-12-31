@@ -20,6 +20,8 @@ export const codeQualityEngine: Engine = {
 			promises.push(runKnip(context.rootDirectory, context.config.quality.knip));
 		}
 
+		// Let the other engines launch their subprocesses before synchronous checks block the event loop.
+		await Promise.resolve();
 		promises.push(checkComplexity(context));
 		promises.push(detectRepeatedChainedCalls(context));
 		promises.push(detectDuplicateBlocks(context));

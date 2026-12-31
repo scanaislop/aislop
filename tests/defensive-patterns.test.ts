@@ -494,3 +494,18 @@ describe("duplicate type declarations", () => {
 		expect(diagnostics.filter((d) => d.rule === "ai-slop/duplicate-type-declaration")).toEqual([]);
 	});
 });
+
+it("keeps escaped coercions and reports duplicate exports after file-local findings", async () => {
+	const files = [
+		writeFile("a.ts", "export type Key = string;"),
+		writeFile("b.ts", "export type Key = string;"),
+		writeFile("c.ts", "function normalize(key: string) { return Str\\u0069ng(key); }"),
+		writeFile("d.js", "try { load(); } catch (err) { throw err; }"),
+	];
+	const findings = await detectDefensivePatterns(makeContext(files));
+	expect(findings.map(({ rule, filePath }) => [rule, filePath])).toEqual([
+		["ai-slop/redundant-type-coercion", "c.ts"],
+		["ai-slop/redundant-try-catch", "d.js"],
+		["ai-slop/duplicate-type-declaration", "b.ts"],
+	]);
+});
