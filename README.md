@@ -402,7 +402,7 @@ repos:
     hooks:
       - id: aislop
         name: aislop
-        entry: npx --yes --package=aislop@0.26.1 -- aislop scan --staged
+        entry: npx --yes --package=aislop@0.27.0 -- aislop scan --staged
         language: system
         pass_filenames: false
         require_serial: true
